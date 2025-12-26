@@ -1,0 +1,95 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MANIFEST 2026 | Creative Vision Board</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Kalam:wght@300;400;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" crossorigin="anonymous">
+  <style>
+    :root {
+      --neon-green: #96f78a;
+      --neon-purple: #b794f4;
+      --shadow-black: rgba(0, 0, 0, 1);
+    }
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background-color: #f4f4f4;
+      margin: 0;
+      padding: 0;
+      color: black;
+      overflow: hidden;
+    }
+    .font-hand { font-family: 'Kalam', cursive; }
+    .font-heading { font-family: 'Bricolage Grotesque', sans-serif; }
+    
+    .brutal-card {
+      background: white;
+      border: 1px solid black;
+      box-shadow: 4px 4px 0px 0px var(--shadow-black);
+      transition: all 0.1s ease-in-out;
+    }
+
+    .brutal-btn {
+      background: var(--neon-green);
+      border: 1px solid black;
+      box-shadow: 3px 3px 0px 0px var(--shadow-black);
+      font-weight: 700;
+      text-transform: uppercase;
+      transition: all 0.1s ease-in-out;
+      color: black;
+    }
+    .brutal-btn:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0px 0px var(--shadow-black);
+    }
+    .brutal-btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 0px 0px 0px 0px var(--shadow-black);
+    }
+
+    @keyframes peelNote {
+      0% { transform: rotateX(0deg); opacity: 0; }
+      100% { transform: rotateX(-5deg); opacity: 1; }
+    }
+    .peel-animate {
+      animation: peelNote 0.9s ease-out forwards;
+      transform-origin: top;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    input[type=range] {
+      accent-color: black;
+    }
+  </style>
+<script type="importmap">
+{
+  "imports": {
+    "lucide-react": "https://esm.sh/lucide-react@^0.562.0",
+    "@google/genai": "https://esm.sh/@google/genai@^1.34.0",
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "react": "https://esm.sh/react@^19.2.3",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "framer-motion": "https://esm.sh/framer-motion@^11.11.11",
+    "html-to-image": "https://esm.sh/html-to-image@^1.11.13"
+  }
+}
+</script>
+<link rel="stylesheet" href="/index.css">
+</head>
+<body>
+  <div id="root"></div>
+  <svg style="position: absolute; width: 0; height: 0;" aria-hidden="true">
+    <filter id="scribble-wobble">
+      <feTurbulence baseFrequency="0.04 0.08" numOctaves="2" result="turbulence" />
+      <feDisplacementMap in="SourceGraphic" in2="turbulence" scale="1.5" />
+    </filter>
+  </svg>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
