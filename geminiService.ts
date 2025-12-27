@@ -2,7 +2,8 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { Quote } from "./types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+const apiKey = import.meta.env.VITE_GEMINI_API_KEY || import.meta.env.GEMINI_API_KEY || '';
+const ai = new GoogleGenAI({ apiKey });
 
 export class GeminiService {
   async generateQuotes(category: string): Promise<Quote[]> {
