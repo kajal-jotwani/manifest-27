@@ -1,99 +1,22 @@
-
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Download, Plus, Trash2, Image as ImageIcon, 
-  Sparkles, Wand2, X, Send, RefreshCcw, 
+  Sparkles, Wand2, X, RefreshCcw, 
   Type as TypeIcon, Maximize2, MousePointer2, 
   Palette, Upload, Move
 } from 'lucide-react';
-import { Category, VisionItem, Quote, CanvasBg } from './types';
-import { IMAGE_CATEGORIES } from './constants';
-import { gemini } from './geminiService';
+import { Category, VisionItem, Quote } from './types';
+import { IMAGE_CATEGORIES, STICKY_COLORS, CANVAS_BACKGROUNDS } from './constants';
+import { gemini } from './services/geminiService';
+import { ManifestTitle } from './components/ManifestTitle';
+import { ScribbleHint } from './components/ScribbleHint';
 import { toPng } from 'html-to-image';
-
-const STICKY_COLORS = ['#c1f7d5', '#e3d5ff', '#ffcfcf', '#c9e7ff', '#b794f4'];
-
-const CANVAS_BACKGROUNDS: CanvasBg[] = [
-  { id: 'dots', name: 'Dot Grid', className: 'bg-white', style: { backgroundImage: 'radial-gradient(#d1d1d1 1px, transparent 1px)', backgroundSize: '24px 24px' } },
-  { id: 'neon-purple-1', name: 'Ultra Violet', className: 'bg-[#0f051d]', style: { backgroundImage: 'linear-gradient(135deg, #2d0a4e 0%, #0f051d 100%)' } },
-  { id: 'neon-purple-2', name: 'Neon Dream', className: 'bg-[#1a0b2e]', style: { backgroundImage: 'radial-gradient(circle at 20% 20%, #4a1d8e 0%, #1a0b2e 100%)' } },
-  { id: 'cyber-mesh', name: 'Cyber Mesh', className: 'bg-[#0a0a0c]', style: { backgroundImage: 'linear-gradient(to right, #1d1d2b 1px, transparent 1px), linear-gradient(to bottom, #1d1d2b 1px, transparent 1px)', backgroundSize: '30px 30px' } },
-  { id: 'paper', name: 'Draft Paper', className: 'bg-[#fdfcf0]', style: { backgroundImage: 'linear-gradient(#e5e5e5 1px, transparent 1px), linear-gradient(90deg, #e5e5e5 1px, transparent 1px)', backgroundSize: '20px 20px' } },
-  { id: 'mint', name: 'Soft Mint', className: 'bg-[#f0fff4]' },
-];
-
-const ManifestTitle: React.FC<{ text: string; onChange: (val: string) => void }> = ({ text, onChange }) => {
-  const [isHovered, setIsHovered] = useState(false);
-  const color = "#96f78a";
-  const duration = "0.4s";
-  const ease = "ease-out";
-
-  return (
-    <div 
-      className="relative inline-block"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-    >
-      <input
-        value={text}
-        onChange={(e) => onChange(e.target.value.toUpperCase())}
-        className="bg-transparent border-none text-4xl md:text-6xl font-heading font-black tracking-tighter focus:ring-0 uppercase italic text-black cursor-text relative z-10 p-0"
-      />
-      <svg className="absolute -bottom-2 left-0 w-full h-8 pointer-events-none overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 20">
-        <path
-          d="M2,15 Q18,19 34,15 T66,15 T98,15"
-          fill="none"
-          stroke={color}
-          strokeWidth="4"
-          strokeLinecap="round"
-          style={{
-            strokeOpacity: 0.8,
-            strokeDasharray: 100,
-            strokeDashoffset: isHovered ? 0 : 100,
-            transition: `stroke-dashoffset ${duration} ${ease}`,
-            filter: 'url(#scribble-wobble)',
-          }}
-        />
-      </svg>
-    </div>
-  );
-};
-
-const ScribbleHint: React.FC<{ children: React.ReactNode; color?: string; className?: string }> = ({ children, color = "black", className = "" }) => {
-  const [isHovered, setIsHovered] = useState(false);
-  
-  return (
-    <div 
-      className={`relative inline-block cursor-default ${className}`}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      style={{ paddingBottom: '0.15em', color: 'black' }}
-    >
-      <span className="relative z-10">{children}</span>
-      <svg className="absolute bottom-0 left-0 w-full h-[8px] pointer-events-none" preserveAspectRatio="none" viewBox="0 0 100 20">
-        <path
-          d="M2,15 Q18,19 34,15 T66,15 T98,15"
-          fill="none"
-          stroke={color}
-          strokeWidth="3"
-          style={{
-            strokeOpacity: 0.25,
-            strokeDasharray: 100,
-            strokeDashoffset: isHovered ? 0 : 100,
-            transition: 'stroke-dashoffset 0.4s ease-out',
-            filter: 'url(#scribble-wobble)',
-          }}
-        />
-      </svg>
-    </div>
-  );
-};
 
 const App: React.FC = () => {
   const [items, setItems] = useState<VisionItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<Category>(Category.AESTHETIC);
-  const [activeBg, setActiveBg] = useState<CanvasBg>(CANVAS_BACKGROUNDS[0]);
+  const [activeBg, setActiveBg] = useState(CANVAS_BACKGROUNDS[0]);
   const [boardTitle, setBoardTitle] = useState("MANIFEST '26");
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [aiPrompt, setAiPrompt] = useState('');
@@ -505,3 +428,4 @@ const App: React.FC = () => {
 };
 
 export default App;
+

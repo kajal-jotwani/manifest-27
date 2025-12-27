@@ -1,6 +1,5 @@
-
 import { GoogleGenAI, Type } from "@google/genai";
-import { Quote } from "./types";
+import { Quote } from "../types";
 
 const apiKey = import.meta.env.VITE_GEMINI_API_KEY || import.meta.env.GEMINI_API_KEY || '';
 const ai = new GoogleGenAI({ apiKey });
@@ -57,3 +56,4 @@ export class GeminiService {
 }
 
 export const gemini = new GeminiService();
+

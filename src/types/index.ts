@@ -1,4 +1,3 @@
-
 import React from 'react';
 
 export enum Category {
@@ -50,3 +49,4 @@ export interface CanvasBg {
   className: string;
   style?: React.CSSProperties;
 }
+

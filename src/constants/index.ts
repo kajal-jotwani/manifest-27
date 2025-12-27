@@ -1,5 +1,4 @@
-
-import { TemplateType, TemplateSlot } from './types';
+import { TemplateType, TemplateSlot, CanvasBg } from '../types';
 
 export const TEMPLATE_SLOTS: Record<TemplateType, TemplateSlot[]> = {
   [TemplateType.DREAMER]: [
@@ -73,3 +72,15 @@ export const IMAGE_CATEGORIES = {
     'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=800&q=80'
   ]
 };
+
+export const STICKY_COLORS = ['#c1f7d5', '#e3d5ff', '#ffcfcf', '#c9e7ff', '#b794f4'];
+
+export const CANVAS_BACKGROUNDS: CanvasBg[] = [
+  { id: 'dots', name: 'Dot Grid', className: 'bg-white', style: { backgroundImage: 'radial-gradient(#d1d1d1 1px, transparent 1px)', backgroundSize: '24px 24px' } },
+  { id: 'neon-purple-1', name: 'Ultra Violet', className: 'bg-[#0f051d]', style: { backgroundImage: 'linear-gradient(135deg, #2d0a4e 0%, #0f051d 100%)' } },
+  { id: 'neon-purple-2', name: 'Neon Dream', className: 'bg-[#1a0b2e]', style: { backgroundImage: 'radial-gradient(circle at 20% 20%, #4a1d8e 0%, #1a0b2e 100%)' } },
+  { id: 'cyber-mesh', name: 'Cyber Mesh', className: 'bg-[#0a0a0c]', style: { backgroundImage: 'linear-gradient(to right, #1d1d2b 1px, transparent 1px), linear-gradient(to bottom, #1d1d2b 1px, transparent 1px)', backgroundSize: '30px 30px' } },
+  { id: 'paper', name: 'Draft Paper', className: 'bg-[#fdfcf0]', style: { backgroundImage: 'linear-gradient(#e5e5e5 1px, transparent 1px), linear-gradient(90deg, #e5e5e5 1px, transparent 1px)', backgroundSize: '20px 20px' } },
+  { id: 'mint', name: 'Soft Mint', className: 'bg-[#f0fff4]' },
+];
+
