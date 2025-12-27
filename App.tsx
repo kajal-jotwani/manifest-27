@@ -101,6 +101,7 @@ const App: React.FC = () => {
   const [isDownloading, setIsDownloading] = useState(false);
   const [highestZ, setHighestZ] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [isResizing, setIsResizing] = useState(false);
   const boardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { handleGenerateQuotes(); }, [activeCategory]);
@@ -357,17 +358,32 @@ const App: React.FC = () => {
                   key={item.id}
                   drag
                   dragMomentum={false}
+                  dragElastic={0}
+                  dragTransition={{ power: 0, timeConstant: 200 }}
                   dragConstraints={boardRef}
                   onDragStart={() => setSelectedId(item.id)}
-                  onDragEnd={(e, info) => {
-                    const rect = boardRef.current!.getBoundingClientRect();
-                    const newX = ((info.point.x - rect.left) / rect.width) * 100;
-                    const newY = ((info.point.y - rect.top) / rect.height) * 100;
-                    updateItemPos(item.id, newX, newY);
+                  onDrag={(e, info) => {
+                    if (boardRef.current) {
+                      const rect = boardRef.current.getBoundingClientRect();
+                      const newX = ((info.point.x - rect.left) / rect.width) * 100;
+                      const newY = ((info.point.y - rect.top) / rect.height) * 100;
+                      // Update position during drag for smoother experience
+                      updateItemPos(item.id, Math.max(0, Math.min(100, newX)), Math.max(0, Math.min(100, newY)));
+                    }
                   }}
+                  onDragEnd={(e, info) => {
+                    if (boardRef.current) {
+                      const rect = boardRef.current.getBoundingClientRect();
+                      const newX = ((info.point.x - rect.left) / rect.width) * 100;
+                      const newY = ((info.point.y - rect.top) / rect.height) * 100;
+                      updateItemPos(item.id, Math.max(0, Math.min(100, newX)), Math.max(0, Math.min(100, newY)));
+                    }
+                  }}
+                  whileDrag={{ scale: 1.05, zIndex: 1000 }}
                   initial={{ opacity: 0, scale: 0.5, left: `${item.x}%`, top: `${item.y}%`, rotate: item.rotation }}
                   animate={{ opacity: 1, scale: item.scale, rotate: item.rotation, left: `${item.x}%`, top: `${item.y}%` }}
                   exit={{ opacity: 0, scale: 0 }}
+                  transition={{ type: "spring", stiffness: 300, damping: 30 }}
                   style={{ zIndex: isSelected ? 999 : item.zIndex, position: 'absolute' }}
                   className={`group cursor-move active:cursor-grabbing peel-animate`}
                 >
@@ -402,26 +418,59 @@ const App: React.FC = () => {
                     
                     {/* ON-CANVAS RESIZE HANDLE */}
                     {isSelected && (
-                      <div 
-                        className="absolute -bottom-3 -right-3 w-6 h-6 bg-black border-2 border-white rounded-full flex items-center justify-center cursor-se-resize z-[1002]"
-                        onMouseDown={(e) => {
-                          e.stopPropagation();
-                          const startX = e.clientX;
-                          const startScale = item.scale;
-                          const onMouseMove = (moveEvent: MouseEvent) => {
-                            const delta = (moveEvent.clientX - startX) / 100;
-                            handleScaleChange(item.id, startScale + delta);
-                          };
-                          const onMouseUp = () => {
-                            window.removeEventListener('mousemove', onMouseMove);
-                            window.removeEventListener('mouseup', onMouseUp);
-                          };
-                          window.addEventListener('mousemove', onMouseMove);
-                          window.addEventListener('mouseup', onMouseUp);
-                        }}
-                      >
-                        <Maximize2 size={12} className="text-white" />
-                      </div>
+                      <>
+                        <div 
+                          className="absolute -bottom-4 -right-4 w-8 h-8 bg-[#96f78a] border-2 border-black rounded-full flex items-center justify-center cursor-se-resize z-[1002] shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] hover:scale-110 transition-transform active:scale-95"
+                          onMouseDown={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            setIsResizing(true);
+                            const startX = e.clientX;
+                            const startY = e.clientY;
+                            const startScale = item.scale;
+                            
+                            // Get the element's bounding box for better resize calculation
+                            const element = e.currentTarget.closest('.group') as HTMLElement;
+                            const startWidth = element?.offsetWidth || 200;
+                            
+                            const onMouseMove = (moveEvent: MouseEvent) => {
+                              moveEvent.preventDefault();
+                              const deltaX = moveEvent.clientX - startX;
+                              const deltaY = moveEvent.clientY - startY;
+                              
+                              // Use diagonal distance for more natural resize
+                              const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+                              const direction = deltaX + deltaY > 0 ? 1 : -1;
+                              
+                              // Smooth resize calculation - adjust sensitivity
+                              const scaleDelta = (distance * direction) / 120;
+                              const newScale = Math.max(0.3, Math.min(4, startScale + scaleDelta));
+                              handleScaleChange(item.id, newScale);
+                            };
+                            
+                            const onMouseUp = () => {
+                              setIsResizing(false);
+                              window.removeEventListener('mousemove', onMouseMove);
+                              window.removeEventListener('mouseup', onMouseUp);
+                              document.body.style.cursor = '';
+                              document.body.style.userSelect = '';
+                            };
+                            
+                            document.body.style.cursor = 'se-resize';
+                            document.body.style.userSelect = 'none';
+                            window.addEventListener('mousemove', onMouseMove);
+                            window.addEventListener('mouseup', onMouseUp);
+                          }}
+                        >
+                          <Maximize2 size={14} className="text-black" />
+                        </div>
+                        {/* Scale indicator during resize */}
+                        {isResizing && (
+                          <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-black text-white px-2 py-1 rounded text-xs font-bold z-[1003] whitespace-nowrap">
+                            {Math.round(item.scale * 100)}%
+                          </div>
+                        )}
+                      </>
                     )}
 
                     {/* Delete */}
