@@ -25,6 +25,7 @@ const App: React.FC = () => {
   const [highestZ, setHighestZ] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isResizing, setIsResizing] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const boardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { handleGenerateQuotes(); }, [activeCategory]);
@@ -122,21 +123,44 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row relative bg-[#f4f4f4] text-black">
+    <div className="min-h-screen flex flex-col md:flex-row relative bg-[#f4f4f4] text-black overflow-hidden">
+      {/* Mobile Overlay */}
+      {sidebarOpen && (
+        <div 
+          className="md:hidden fixed inset-0 bg-black/50 z-[99] transition-opacity"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Mobile Sidebar Toggle */}
+      <button
+        onClick={() => setSidebarOpen(!sidebarOpen)}
+        className="md:hidden fixed top-4 left-4 z-[101] bg-[#96f78a] border-[1px] border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] p-2 rounded-sm"
+        aria-label="Toggle sidebar"
+      >
+        <Sparkles size={20} />
+      </button>
+
       {/* Sidebar */}
-      <aside className="w-full md:w-[380px] bg-white border-r-[1px] border-black h-screen flex flex-col z-[100] p-6 shadow-[4px_0px_0px_0px_rgba(0,0,0,0.05)]">
-        <header className="mb-6 flex-shrink-0">
+      <aside className={`${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 fixed md:relative w-[85%] sm:w-[380px] md:w-[380px] max-w-sm bg-white border-r-[1px] border-black h-screen flex flex-col z-[100] p-4 md:p-6 shadow-[4px_0px_0px_0px_rgba(0,0,0,0.05)] transition-transform duration-300`}>
+        <header className="mb-6 flex-shrink-0 flex items-center justify-between">
           <div className="flex items-center gap-3">
              <div className="w-8 h-8 bg-[#96f78a] border-[1px] border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] flex items-center justify-center -rotate-6">
               <Sparkles size={16} />
             </div>
             <h1 className="font-heading font-black text-xl uppercase tracking-tighter italic">Manifest '26</h1>
           </div>
+          <button
+            onClick={() => setSidebarOpen(false)}
+            className="md:hidden p-1"
+          >
+            <X size={20} />
+          </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto space-y-6 no-scrollbar pb-6">
+        <div className="flex-1 overflow-y-auto space-y-4 md:space-y-6 no-scrollbar pb-4 md:pb-6">
           {/* AI Magic */}
-          <div className="brutal-card p-4 bg-[#f3edff]">
+          <div className="brutal-card p-3 md:p-4 bg-[#f3edff]">
             <h2 className="text-[10px] font-black uppercase tracking-widest mb-3 flex items-center gap-2">
               <Sparkles size={12} /> Magic AI Board
             </h2>
@@ -158,7 +182,7 @@ const App: React.FC = () => {
           </div>
 
           {/* Backgrounds */}
-          <div className="brutal-card p-4">
+          <div className="brutal-card p-3 md:p-4">
             <h2 className="text-[10px] font-black uppercase tracking-widest mb-3 flex items-center gap-2">
               <Palette size={12} /> Aesthetic BG
             </h2>
@@ -175,7 +199,7 @@ const App: React.FC = () => {
           </div>
 
           {/* Manual Add */}
-          <div className="brutal-card p-4">
+          <div className="brutal-card p-3 md:p-4">
             <h2 className="text-[10px] font-black uppercase tracking-widest mb-3 flex items-center gap-2">
               <TypeIcon size={12} /> Add Text
             </h2>
@@ -201,7 +225,7 @@ const App: React.FC = () => {
           </div>
 
           {/* Library */}
-          <div className="brutal-card p-4">
+          <div className="brutal-card p-3 md:p-4">
             <h2 className="text-[10px] font-black uppercase tracking-widest mb-3 flex items-center gap-2">
               <ImageIcon size={12} /> Asset Store
             </h2>
@@ -252,23 +276,25 @@ const App: React.FC = () => {
 
       {/* Canvas */}
       <main 
-        className="flex-1 h-screen overflow-hidden flex flex-col items-center p-8 relative"
+        className="flex-1 w-full min-h-screen md:h-screen overflow-auto md:overflow-hidden flex flex-col items-center pt-16 md:pt-8 pb-4 md:pb-8 px-2 md:px-8 relative"
         onDragOver={(e) => e.preventDefault()}
         onDrop={handleDrop}
       >
-        <header className="w-full max-w-5xl flex items-center justify-between mb-8 z-10 px-4">
-          <ManifestTitle text={boardTitle} onChange={setBoardTitle} />
-          <div className="flex gap-2">
+        <header className="w-full max-w-5xl flex items-center justify-between mb-3 md:mb-8 z-10 px-2 md:px-4">
+          <div className="flex-1 min-w-0">
+            <ManifestTitle text={boardTitle} onChange={setBoardTitle} />
+          </div>
+          <div className="flex gap-2 ml-2">
              <button 
               onClick={() => { if(confirm('Clear all?')) setItems([]) }} 
-              className="brutal-btn bg-white px-3 py-2 text-red-500 border-red-500 shadow-[2px_2px_0px_0px_#ef4444]"
-             ><Trash2 size={20} /></button>
+              className="brutal-btn bg-white px-2 md:px-3 py-1 md:py-2 text-red-500 border-red-500 shadow-[2px_2px_0px_0px_#ef4444] flex-shrink-0"
+             ><Trash2 size={18} className="md:w-5 md:h-5" /></button>
           </div>
         </header>
 
         <div 
           ref={boardRef}
-          className={`w-full max-w-5xl flex-1 border-[1px] border-black relative shadow-[16px_16px_0px_0px_rgba(0,0,0,1)] transition-all ${activeBg.className}`}
+          className={`w-full max-w-5xl flex-1 min-h-[300px] md:min-h-0 border-[1px] border-black relative shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] md:shadow-[16px_16px_0px_0px_rgba(0,0,0,1)] transition-all ${activeBg.className} mb-4 md:mb-0`}
           style={activeBg.style}
           onClick={() => setSelectedId(null)}
         >
@@ -409,17 +435,17 @@ const App: React.FC = () => {
         </div>
 
         {/* HUD */}
-        <div className="mt-8 px-10 py-4 bg-white border-[1px] border-black shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] flex items-center gap-10">
-           <ScribbleHint color="#b794f4" className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-             <Move size={16} /> Drag items freely
+        <div className="w-full max-w-5xl mt-2 md:mt-8 px-2 md:px-10 py-2 md:py-4 bg-white border-[1px] border-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] md:shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] flex flex-wrap items-center justify-center gap-2 md:gap-10">
+           <ScribbleHint color="#b794f4" className="text-[7px] md:text-[10px] font-black uppercase tracking-widest flex items-center gap-1 md:gap-2">
+             <Move size={10} className="md:w-4 md:h-4" /> <span className="hidden sm:inline">Drag items freely</span><span className="sm:hidden">Drag</span>
            </ScribbleHint>
-           <div className="w-2 h-2 bg-black rounded-full"></div>
-           <ScribbleHint color="#96f78a" className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-             <Maximize2 size={16} /> Resize from corner handle
+           <div className="w-1.5 h-1.5 md:w-2 md:h-2 bg-black rounded-full hidden sm:block"></div>
+           <ScribbleHint color="#96f78a" className="text-[7px] md:text-[10px] font-black uppercase tracking-widest flex items-center gap-1 md:gap-2">
+             <Maximize2 size={10} className="md:w-4 md:h-4" /> <span className="hidden sm:inline">Resize from corner</span><span className="sm:hidden">Resize</span>
            </ScribbleHint>
-           <div className="w-2 h-2 bg-black rounded-full"></div>
-           <ScribbleHint color="#b794f4" className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-             <Upload size={16} /> Drag & Drop local images
+           <div className="w-1.5 h-1.5 md:w-2 md:h-2 bg-black rounded-full hidden sm:block"></div>
+           <ScribbleHint color="#b794f4" className="text-[7px] md:text-[10px] font-black uppercase tracking-widest flex items-center gap-1 md:gap-2">
+             <Upload size={10} className="md:w-4 md:h-4" /> <span className="hidden sm:inline">Drag & Drop images</span><span className="sm:hidden">Drop</span>
            </ScribbleHint>
         </div>
       </main>

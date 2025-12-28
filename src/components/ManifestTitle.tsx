@@ -20,7 +20,7 @@ export const ManifestTitle: React.FC<ManifestTitleProps> = ({ text, onChange }) 
       <input
         value={text}
         onChange={(e) => onChange(e.target.value.toUpperCase())}
-        className="bg-transparent border-none text-4xl md:text-6xl font-heading font-black tracking-tighter focus:ring-0 uppercase italic text-black cursor-text relative z-10 p-0"
+        className="bg-transparent border-none text-2xl sm:text-3xl md:text-4xl lg:text-6xl font-heading font-black tracking-tighter focus:ring-0 uppercase italic text-black cursor-text relative z-10 p-0 w-full max-w-[200px] sm:max-w-none"
       />
       <svg className="absolute -bottom-2 left-0 w-full h-8 pointer-events-none overflow-visible" preserveAspectRatio="none" viewBox="0 0 100 20">
         <path
