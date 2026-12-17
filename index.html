@@ -1,118 +1,22 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta
-      name="description"
-      content="Manifest’26 ✨ Create aesthetic vision boards and manifest your 2026 goals."
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Manifest 2027: put your year on the wall</title>
+    <meta name="description" content="Make a vision board for 2027. Pick a template, drag in your own pictures, and save it as a wallpaper, a story, a pin or a poster you can print." />
+    <meta name="theme-color" content="#0f5c4a" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Manifest 2027" />
+    <meta property="og:description" content="Put your 2027 on the wall. A vision board maker for your phone, your laptop and your actual wall." />
+    <meta property="og:image" content="https://manifest-26.vercel.app/og.jpg" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Manifest’26 ✨" />
-    <meta
-      name="twitter:description"
-      content="Create aesthetic vision boards & manifest your 2026 era."
-    />
-    <meta
-      name="twitter:image"
-      content="https://manifest-26.vercel.app/og.png"
-    />
-
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>MANIFEST 2026 | Creative Vision Board</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Kalam:wght@300;400;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
-      crossorigin="anonymous"
-    />
-    <style>
-      :root {
-        --neon-green: #96f78a;
-        --neon-purple: #b794f4;
-        --shadow-black: rgba(0, 0, 0, 1);
-      }
-      body {
-        font-family: "Space Grotesk", sans-serif;
-        background-color: #f4f4f4;
-        margin: 0;
-        padding: 0;
-        color: black;
-        overflow: hidden;
-      }
-      .font-hand {
-        font-family: "Kalam", cursive;
-      }
-      .font-heading {
-        font-family: "Bricolage Grotesque", sans-serif;
-      }
-
-      .brutal-card {
-        background: white;
-        border: 1px solid black;
-        box-shadow: 4px 4px 0px 0px var(--shadow-black);
-        transition: all 0.1s ease-in-out;
-      }
-
-      .brutal-btn {
-        background: var(--neon-green);
-        border: 1px solid black;
-        box-shadow: 3px 3px 0px 0px var(--shadow-black);
-        font-weight: 700;
-        text-transform: uppercase;
-        transition: all 0.1s ease-in-out;
-        color: black;
-      }
-      .brutal-btn:hover {
-        transform: translate(-1px, -1px);
-        box-shadow: 4px 4px 0px 0px var(--shadow-black);
-      }
-      .brutal-btn:active {
-        transform: translate(2px, 2px);
-        box-shadow: 0px 0px 0px 0px var(--shadow-black);
-      }
-
-      @keyframes peelNote {
-        0% {
-          transform: rotateX(0deg);
-          opacity: 0;
-        }
-        100% {
-          transform: rotateX(-5deg);
-          opacity: 1;
-        }
-      }
-      .peel-animate {
-        animation: peelNote 0.9s ease-out forwards;
-        transform-origin: top;
-      }
-
-      .no-scrollbar::-webkit-scrollbar {
-        display: none;
-      }
-      .no-scrollbar {
-        -ms-overflow-style: none;
-        scrollbar-width: none;
-      }
-
-      input[type="range"] {
-        accent-color: black;
-      }
-    </style>
   </head>
   <body>
     <div id="root"></div>
-    <svg style="position: absolute; width: 0; height: 0" aria-hidden="true">
-      <filter id="scribble-wobble">
-        <feTurbulence
-          baseFrequency="0.04 0.08"
-          numOctaves="2"
-          result="turbulence"
-        />
-        <feDisplacementMap in="SourceGraphic" in2="turbulence" scale="1.5" />
-      </filter>
-    </svg>
+    <noscript>Manifest 2027 needs JavaScript to cut, arrange and stick your board.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

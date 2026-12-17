@@ -1,0 +1,38 @@
+.tp { --gutter: clamp(20px, 4vw, 56px); background: var(--cream); min-height: 100dvh;
+  h1, h2 { font-family: var(--serif); font-weight: 500; text-wrap: balance; }
+  h1 { max-width: 14em; font-size: clamp(38px, 5vw, 68px); line-height: 1.04; letter-spacing: -.01em; }
+  h2 { font-size: clamp(28px, 3.4vw, 44px); line-height: 1.1; }
+}
+.tp-top, .tp-intro, .tp-wall, .tp-shelf, .tp-blank > div { max-width: 1320px; margin: 0 auto; padding-inline: var(--gutter); }
+.tp-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 28px; padding-block: 14px;
+  nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0 26px; font-weight: 600; }
+  nav a:not(.solid) { padding: 10px 0; text-decoration: none; text-underline-offset: 6px; text-decoration-thickness: 2px; &:hover, &[aria-current] { text-decoration-line: underline; } }
+}
+.tp-intro { padding-block: 40px 8px; > p { margin: 14px 0 30px; font-size: 20px; max-width: 34em; text-wrap: pretty; } }
+.tp-find { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; .field { flex: 1 1 260px; max-width: 420px; min-height: 52px; } }
+.chips-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.tp-layouts { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 14px; button { min-height: 44px; padding: 0 2px; border: 0; background: none; font-size: 16px; text-underline-offset: 6px; text-decoration-thickness: 2px; &:hover { text-decoration: underline; } &[aria-pressed='true'] { font-weight: 700; text-decoration: underline; } } }
+.tp-wall { padding-block: 34px 20px; > div { columns: 4 clamp(150px, 19vw, 250px); column-gap: clamp(14px, 2vw, 28px); } .tcard { break-inside: avoid; margin-bottom: 34px; } }
+.tp-none { padding-bottom: 40px; font-size: 19px; }
+.tcard { display: block; width: 100%; padding: 4px 0 0; border: 0; background: none; text-align: left;
+  canvas { border-radius: 14px; box-shadow: 0 1px 3px rgba(40, 30, 20, .18), 0 8px 18px rgba(60, 45, 30, .1); transition: transform .2s ease, box-shadow .2s ease; }
+  &:hover canvas { transform: translateY(-4px); box-shadow: 0 2px 4px rgba(40, 30, 20, .16), 0 18px 34px rgba(60, 45, 30, .22); }
+  strong { display: block; margin-top: 14px; font-family: var(--serif); font-weight: 600; font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+  span { display: block; margin-top: 2px; font-size: 15px; color: var(--soft); }
+}
+.tp-shelf { padding-block: 34px 10px; h2 { font-size: clamp(24px, 2.4vw, 32px); margin-bottom: 14px; }
+  ul { display: flex; gap: 22px; margin-inline: calc(var(--gutter) * -1); padding: 6px var(--gutter) 22px; overflow-x: auto; scroll-padding: var(--gutter); }
+  li { position: relative; flex: none; display: flex; align-items: flex-end; width: auto; }
+  .tcard canvas { width: auto !important; height: 210px; }
+  strong { font-size: 18px; max-width: 12em; }
+  .round { position: absolute; right: 0; bottom: 0; color: var(--soft); }
+  li .tcard { padding-right: 0; min-width: 190px; }
+}
+.tp-blank { margin-top: 20px; border-top: 1px solid var(--line); background: var(--sand); > div { padding-block: 48px 64px; } p { margin: 8px 0 30px; font-size: 19px; max-width: 34em; } }
+.tp-sizes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 28px clamp(20px, 3.4vw, 48px);
+  button { display: flex; flex-direction: column; padding: 0; border: 0; background: none; text-align: left; }
+  span { display: block; margin-bottom: 12px; border: 1.5px dashed var(--ink); border-radius: 10px; background: #fff; transition: background .15s, transform .2s; }
+  button:hover span { background: #f1ebe2; transform: translateY(-3px); }
+  small { font-size: 15px; color: var(--soft); }
+}
+@media (max-width: 860px) { .tp-top nav { width: 100%; justify-content: space-between; gap: 0 12px; font-size: 16px; a[href='/'] { display: none; } } .tp-intro { padding-top: 20px; } .tp-find .chips-wrap { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(var(--gutter) * -1); padding: 3px var(--gutter); } }

@@ -1,137 +1,57 @@
-# Manifest '26 🎨
+# Manifest 2027
 
-A beautiful vibe coaded, AI-powered vision board application for manifesting your 2026 goals. Create stunning visual boards with drag-and-drop images, text notes, and AI-generated content powered by Google Gemini.
+A vision board maker. Pick a template, drag in your own pictures, and save the board as a wallpaper, a story, a pin or a poster at exact paper size.
 
-![Manifest '26](https://img.shields.io/badge/Manifest-2026-96f78a?style=for-the-badge)
-![React](https://img.shields.io/badge/React-19.2.3-61dafb?style=for-the-badge&logo=react)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6?style=for-the-badge&logo=typescript)
-![Vite](https://img.shields.io/badge/Vite-6.2-646cff?style=for-the-badge&logo=vite)
+- **Nobody starts from a blank page.** Twelve templates, a library of real photos, and an Ask AI box that turns one sentence into a board.
+- **Made once, fits everywhere.** The same board re-arranges itself for a phone, a laptop, a story, a pin and paper.
+- **It can leave the screen.** Print the board, an empty sheet to fill by hand, or every picture on its own with a line to cut along.
 
-## ✨ Features
+## Run it
 
-- 🎨 **AI-Powered Generation**: Generate quotes and images using Google Gemini AI
-- 🖼️ **Drag & Drop**: Smooth drag-and-drop interface for images and text
-- 📐 **Easy Resizing**: Intuitive resize handles with real-time feedback
-- 🎭 **Multiple Backgrounds**: Choose from various aesthetic backgrounds
-- 📱 **Responsive Design**: Works beautifully on desktop and mobile
-- 💾 **Export**: Download your vision board as a high-quality PNG
-- 🎯 **Categories**: Pre-loaded images for Fitness, Career, Travel, Wellness, and Aesthetic goals
+Needs Node 20.19 or newer.
 
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Node.js 18+ and npm
-- Google Gemini API key ([Get one here](https://makersuite.google.com/app/apikey))
-
-### Installation
-
-1. Clone the repository:
-```bash
-git clone https://github.com/yourusername/manifest-26.git
-cd manifest-26
-```
-
-2. Install dependencies:
 ```bash
 npm install
-```
-
-3. Create a `.env.local` file in the root directory:
-```env
-VITE_GEMINI_API_KEY=your_api_key_here
-```
-
-4. Start the development server:
-```bash
 npm run dev
 ```
 
-5. Open [http://localhost:3000](http://localhost:3000) in your browser.
+`npm test` runs the tests and `npm run build` makes the site in `dist/`.
 
-## 📁 Project Structure
+## Turn on Claude for Ask AI
 
-```
-manifest-26/
-├── src/
-│   ├── components/          # React components
-│   │   ├── ManifestTitle.tsx
-│   │   └── ScribbleHint.tsx
-│   ├── constants/           # Constants and configuration
-│   │   └── index.ts
-│   ├── services/            # API services
-│   │   └── geminiService.ts
-│   ├── types/               # TypeScript type definitions
-│   │   └── index.ts
-│   ├── App.tsx              # Main application component
-│   ├── main.tsx             # Application entry point
-│   └── vite-env.d.ts        # Vite environment types
-├── index.html               # HTML template
-├── package.json
-├── tsconfig.json
-├── vite.config.ts
-└── vercel.json             
-```
+Ask AI works without any setup: a matcher in the browser reads the sentence and builds a board from the library. With an Anthropic API key, Claude plans the board instead.
 
-## 🛠️ Tech Stack
+1. Create a key in the [Claude Console](https://platform.claude.com/), and set a monthly spend limit there.
+2. Add it to the Vercel project as `ANTHROPIC_API_KEY`, then redeploy. For local work, copy `.env.example` to `.env.local` and put it there. Git ignores that file.
 
-- **React 19.2.3** - UI library
-- **TypeScript** - Type safety
-- **Vite** - Build tool and dev server
-- **Framer Motion** - Smooth animations
-- **Tailwind CSS** - Styling (via CDN)
-- **Google Gemini AI** - AI content generation
-- **html-to-image** - Export functionality
+The key is only read on the server, in `api/compose.js`. Requests are capped in length, refused from other sites, and slowed down per visitor. That last limit is counted by each server instance on its own, so the spend limit is the real safety net.
 
-## 📝 Available Scripts
+## How it is put together
 
-- `npm run dev` - Start development server
-- `npm run build` - Build for production
-- `npm run preview` - Preview production build
+| Folder | What it does |
+| --- | --- |
+| `src/engine` | The board itself: pure functions that take a board and return a new one. The grid packer, the collage and polaroid layouts, and moving a board between sizes. No browser needed, so it is easy to test. |
+| `src/paint` | One painter for everything. Cards in the editor, gallery pictures, downloads and prints all come from the same code, so what you see is what you save. |
+| `src/ask` | Turns a sentence into a plan, and a plan into a board. Plans from the server are checked as strictly as plans from anywhere else. |
+| `src/output` | Exact-pixel pictures, PDFs at exact paper size, sharing, and boards packed into a link. |
+| `src/store` | Undo and redo, and the shelf of boards kept in this browser. |
+| `src/screens` | Home, Templates and the editor. |
+| `api` | The one server function. |
 
-## 🚢 Deployment
+### The grid
 
-### Vercel
+Photos are split into columns. Each column is exactly as tall as the board, which fixes how wide it wants to be, and one shared factor then makes all the columns exactly as wide as the board. That factor is the only cropping there is. The packer searches for the split where it is closest to 1.
 
-1. Push your code to GitHub
-2. Import the project in [Vercel](https://vercel.com)
-3. Add environment variable `VITE_GEMINI_API_KEY` in project settings
-4. Deploy!
+## Where boards live
 
-The project includes a `vercel.json` configuration file for optimal deployment.
+Boards and uploaded pictures are kept in the browser (IndexedDB) and never uploaded. Clearing site data deletes them. A copied link carries the whole board after the `#`, so it is never sent to a server either. Uploaded pictures are too big for a link and stay on the device.
 
-## 🎯 Usage
+## Photos
 
-1. **Add Images**: Click on images from the Asset Store or upload your own
-2. **Add Text**: Type your mantras and press Enter
-3. **AI Magic**: Describe your vibe and let AI generate a complete board
-4. **Customize**: Drag items around, resize them, change backgrounds
-5. **Export**: Click "EXPORT MY VISION" to download your board
+Every library photo is public domain (CC0) from Wikimedia Commons. See [CREDITS.md](CREDITS.md).
 
-## 🤝 Contributing
+To add one, put its Commons title in a file in `scripts/photos/` and run `npm run photos`. The script refuses anything whose own page does not say CC0.
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+## Licence
 
-1. Fork the project
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-## 📄 License
-
-This project is open source and available under the [MIT License](LICENSE).
-
-## 🙏 Acknowledgments
-
-- [Google Gemini](https://deepmind.google/technologies/gemini/) for AI capabilities
-- [Unsplash](https://unsplash.com) for beautiful stock images
-- [Lucide Icons](https://lucide.dev) for icons
-
-## 📧 Contact
-
-For questions or suggestions, please open an issue on GitHub.
-
----
-
-Made with ❤️ for manifesting your best year yet!
+The code is [MIT](LICENSE).
