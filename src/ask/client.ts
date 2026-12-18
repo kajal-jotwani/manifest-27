@@ -12,11 +12,14 @@ let configured = true;
 export async function ask(sentence: string, signal?: AbortSignal): Promise<Answer> {
   const said = sentence.trim().slice(0, LIMITS.sentence);
   if (said && configured) {
+    // One controller for Stop and the time limit. AbortSignal.any is too new for Safari before 17.4.
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 28_000), quit = () => stop.abort();
+    signal?.addEventListener('abort', quit, { once: true });
     try {
-      const timeout = AbortSignal.timeout(28_000);
+      if (signal?.aborted) stop.abort();
       const res = await fetch('/api/compose', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sentence: said }),
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        signal: stop.signal,
       });
       if (res.status === 503 || res.status === 404) configured = false;
       if (res.ok) {
@@ -25,6 +28,9 @@ export async function ask(sentence: string, signal?: AbortSignal): Promise<Answe
       }
     } catch (error) {
       if (signal?.aborted) throw error;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', quit);
     }
   }
   return { plan: match(said), by: 'matcher' };

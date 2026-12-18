@@ -35,18 +35,24 @@ const THEMES: Theme[] = [
   { id: 'create', title: 'Make things', hears: 'creat art$ artist paint draw design write writing writer music guitar sing$ photo film craft make$ making craft pottery blog content piano', photos: 'studio sketch camera guitar vinyl marble typewriter workshop stationery', cards: 'letters finish', says: ['made it myself', 'messy first drafts'], paper: '#f1d8da', layout: 'collage' },
   { id: 'nature', title: 'Go outside', hears: 'nature outside outdoor mountain forest hike hiking camp walk green tree lake sky star$ stars stargaz garden flower fresh', photos: 'valley fjord ridges meadow deer cabin tipis stars wildflowers waterfall greenvalley hills fog', cards: 'yes rest', says: ['go outside first', 'mud on my boots'], paper: '#c9d3c0', layout: 'polaroid' },
   { id: 'city', title: 'City nights', hears: 'city cities york london tokyo night party danc club concert music festival fun$ nightlife downtown', photos: 'neon lights skyline riverdusk taxi crossing ferris concert disco rooftops cafe', cards: 'neon year', says: ['out past midnight', 'dance about it'], paper: '#1c1a19', layout: 'grid' },
-  { id: 'people', title: 'My people', hears: 'friend family love$ loved relationship partner dating date$ wedding marry married marriage kid kids baby mum mom dad parent together people social connect', photos: 'friends hands table cups concert balloons ferris cafe', cards: 'sayyes receipt', says: ['my people, more often', 'long tables, loud laughs'], paper: '#f1d8da', layout: 'polaroid' },
+  { id: 'people', title: 'My people', hears: 'friend lonel family love$ loved relationship partner dating date$ wedding marry married marriage kid kids baby mum mom dad parent together people social connect', photos: 'friends hands table cups concert balloons ferris cafe', cards: 'sayyes receipt', says: ['my people, more often', 'long tables, loud laughs'], paper: '#f1d8da', layout: 'polaroid' },
   { id: 'pets', title: 'Good dog energy', hears: 'dog puppy cat$ cats kitten pet pug animal', photos: 'pug puppy cat deer', cards: 'sayyes', says: ['a dog, obviously'], paper: '#f4efe9', layout: 'polaroid' },
   { id: 'food', title: 'Good taste', hears: 'food cook cooking bake baking eat eating coffee breakfast dinner recipe restaurant wine vegan sugar drink water nutrition', photos: 'croissant table market pancakes citrus berries pourover cups greencup tea', cards: 'list sun', says: ['cook something new', 'breakfast, properly'], paper: '#f4efe9', layout: 'journal' },
   { id: 'joy', title: 'Main character', hears: 'happy happier happiness joy fun$ laugh play smile bright colour color glow yes main character', photos: 'flamingo balloons sunflower disco hibiscus skate pool citrus', cards: 'sayyes sun neon', says: ['more of this', 'loudly happy'], paper: '#f1d8da', layout: 'collage' },
 ];
 
-const STOP = new Set('a an and the to of for in on at my me i want wants more less no not stop finally get getting be being have with this that year 2027 really just start again would like'.split(' '));
+const STOP = new Set('a an and the to of for in on at my me i want wants more less no not stop finally get getting be being have with this that year 2027 really just start again would like going doing'.split(' '));
 
 /** `Less work` is not a wish for work, so what follows one of these is skipped until the thought ends. */
 const AWAY = new Set('less fewer no stop quit without never'.split(' '));
 /** Except for what people only ever name to be rid of. Their themes already show the relief. */
-const RELIEF = /^(stress|anxi|burnout|screen|phone|fear|scared|debt|rent|mortgage|alone|lonel)/;
+const RELIEF = /^(stress|anxi|burnout|screen|phone|fear|scared|debt|rent|mortgage)/;
+/** Less alone is not more time alone. It is more people. */
+const LONELY = /^(alone|lonel)/;
+/** Words that can sit between `never` and `alone` and still leave `alone` as the thing to be rid of. */
+const LINK = new Set('feel feeling felt be being so ever too as'.split(' '));
+/** `Work less` puts the word first. After one of these the thought goes on, so `less` there points back. */
+const ONWARD = new Set('and but more'.split(' '));
 const FILLER = 'sunrise takeaway lilies palms peak window croissant roses tulips seaside meadow clouds facade'.split(' ');
 
 const wordsOf = (text: string): string[] => text.toLowerCase().normalize('NFKD').replace(/[̀-ͯ’']/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -56,13 +62,24 @@ const hears = (theme: Theme, word: string): boolean => theme.hears.split(' ').so
 function wanted(sentence: string): string[] {
   const out: string[] = [];
   for (const thought of sentence.split(/[,.;:!?\n]+/)) {
-    let away = false, last = '';
-    for (const word of wordsOf(thought)) {
-      if (AWAY.has(word)) away = true;
-      else if (word === 'and' || word === 'but' || (word === 'more' && last !== 'no')) away = false;
-      else if (!STOP.has(word) && (!away || RELIEF.test(word))) out.push(word);
-      last = word;
-    }
+    const words = wordsOf(thought);
+    // `away`: inside `less ...` or `never ...`. `near`: nothing but linking words since that word.
+    // `bare`: the last word kept had only small words before it. In `worry about money less` it is not bare,
+    // and the thing to have less of is the worry, which is not a picture anyway.
+    let away = false, near = false, opening = true, bare = false, kept = -1;
+    words.forEach((word, i) => {
+      const next = words[i + 1], last = words[i - 1] ?? '';
+      if ((word === 'less' || word === 'fewer') && (!next || ONWARD.has(next))) {
+        // `Work less`, `be alone less`: the one word before is what to have less of. `Stress less` still means calm.
+        if (kept === i - 1 && bare && !RELIEF.test(last)) { out.pop(); if (LONELY.test(last)) out.push('lonely'); }
+      } else if (AWAY.has(word)) { away = true; near = true; }
+      else if (word === 'and' || word === 'but' || (word === 'more' && last !== 'no')) { away = false; opening = true; }
+      else if (away && near && LONELY.test(word)) { out.push('lonely'); kept = i; bare = false; near = false; }
+      else if (!STOP.has(word) && (!away || RELIEF.test(word) || LONELY.test(word))) { out.push(word); kept = i; bare = opening; }
+      // `Stop being afraid of being alone` is not loneliness: something else came between.
+      if (near && !AWAY.has(word) && !LINK.has(word)) near = false;
+      if (!STOP.has(word) && !AWAY.has(word)) opening = false;
+    });
   }
   return out;
 }
@@ -78,10 +95,11 @@ export function match(sentence: string): Plan {
   const found = themesIn(sentence), main = found[0]?.theme, random = rng(hash(wordsOf(sentence).join(' ')));
   const library = new Map(PHOTOS.map((p) => [p.id, p])), picked: string[] = [];
   const take = (id: string | undefined) => { if (id && library.has(id) && !picked.includes(id)) picked.push(id); };
-  const words = wanted(sentence).filter((w) => w.length > 2);
+  // Only what someone wants more of picks pictures by name: `less phone` must not put phones on the board.
+  const words = wanted(sentence).filter((w) => w.length > 2 && !RELIEF.test(w));
 
   // Photos that match the sentence's own words come first: "tulips" should put tulips on the board.
-  const named = (p: Photo) => words.filter((w) => ` ${p.name} ${p.tags}`.includes(` ${w.length > 4 ? w.replace(/(ing|es|s)$/, '') : w}`)).length;
+  const named = (p: Photo) => words.filter((w) => stems(w).some((stem) => ` ${p.name} ${p.tags}`.includes(` ${stem}`))).length;
   PHOTOS.map((p) => ({ p, hits: named(p) })).filter((x) => x.hits).sort((a, b) => b.hits - a.hits).slice(0, 6).forEach((x) => take(x.p.id));
 
   // Then deal from each theme in turn, so three wishes get three shares of the board.
@@ -101,6 +119,16 @@ export function match(sentence: string): Plan {
     cards: [...cards, 'year'].slice(0, 3),
     words: said.map((w) => (w.style === 'hand' ? { ...w, style: 'italic' as const } : w)).slice(0, 2).concat(themes.length ? [] : [{ text: 'this is my year', style: 'serif' }]),
   };
+}
+
+/**
+ * The word and its plain forms: `lakes` finds lake, `flying` finds fly. A stem must be three letters with a vowel
+ * in it, so `going` does not become `go` and match every golden and goal on the shelf.
+ */
+export function stems(word: string): string[] {
+  const out = [word];
+  for (const end of ['s', 'es', 'ing']) if (word.endsWith(end)) out.push(word.slice(0, -end.length));
+  return [...new Set(out)].filter((s) => s.length >= 3 && /[aeiouy]/.test(s));
 }
 
 /** Shuffle lightly, so neighbouring photos are not all from the same theme. */

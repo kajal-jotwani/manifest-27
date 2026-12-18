@@ -102,6 +102,12 @@ describe('moving photos in the grid', () => {
 });
 
 describe('one board, every size', () => {
+  it('treats the size it already is as no change', () => {
+    const b = compose(recipe(12), SIZES[0]!);
+    expect(resize(b, { format: b.format })).toBe(b);
+    expect(resize(b, { format: b.format, sheet: b.sheet })).toBe(b);
+    expect(resize(b, { sheet: b.sheet === 'a4' ? 'a3' : 'a4' })).not.toBe(b);
+  });
   it('keeps every piece, and keeps words whole and on the board', () => {
     for (const layout of ['grid', 'journal', 'collage', 'polaroid'] as const) {
       let b = compose(recipe(16, layout), SIZES[0]!);

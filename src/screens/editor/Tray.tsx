@@ -34,8 +34,11 @@ function Yours() {
   }, []);
   if (!uploads.length) return null;
   const forget = async (u: Upload) => {
-    const open = useEditor.getState(), here = [open.board, ...open.past, ...open.future].some((b) => b?.pieces.some((p) => p.kind === 'photo' && p.src === u.src));
-    if (here || (await picturesInUse()).has(u.src)) return say('That picture is on one of your boards. Take it off the board first.');
+    const open = useEditor.getState(), uses = (b: Board | null) => !!b?.pieces.some((p) => p.kind === 'photo' && p.src === u.src);
+    if (uses(open.board) || (await picturesInUse()).has(u.src)) return say('That picture is on one of your boards. Take it off the board first.');
+    // Off the board, but Undo or Redo could still put it back, and it would come back blank.
+    const back = open.past.some(uses) ? 'Undo' : open.future.some(uses) ? 'Redo' : '';
+    if (back) return say(`${back} could still bring that picture back. Reload the page, then remove it.`);
     await forgetUploads([u.src]);
     setUploads((all) => all.filter((x) => x.src !== u.src));
   };

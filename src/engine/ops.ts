@@ -120,6 +120,8 @@ function carryPhotos(b: Board, size: Board): { photos: PhotoPiece[]; columns: st
  */
 export function resize(b: Board, next: { format?: FormatId; sheet?: SheetId }): Board {
   const size = { ...b, format: next.format ?? b.format, sheet: next.sheet ?? b.sheet };
+  // The size it already is: the same board, so pressing the chosen size again is not a change to undo.
+  if (size.format === b.format && size.sheet === b.sheet) return b;
   if (sizeKey(size) === sizeKey(b)) return size;
   const from = heightOf(b), to = heightOf(size), memory = { ...b.memory, [sizeKey(b)]: arrangement(b) }, kept = memory[sizeKey(size)];
   const same = Math.abs(Math.log(to / from)) < 0.02, tops = b.pieces.filter(isTop);

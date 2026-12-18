@@ -87,7 +87,9 @@
 .handle-sw { left: -23px; bottom: -23px; cursor: nesw-resize; }
 .handle-se { right: -23px; bottom: -23px; cursor: nwse-resize; }
 .handle-out-se { right: -40px; bottom: -40px; cursor: nwse-resize; }
-.handle-out-ne { right: -40px; top: -40px; cursor: nesw-resize; }
+/* Small and near the top, both handles hang below. They go to opposite corners so neither covers the other. */
+.is-low.is-tiny .select-stem { display: none; }
+.is-low.is-tiny .handle-turn { left: -40px; top: auto; bottom: -40px; }
 
 .ed-strip { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 60px; padding-top: 8px; .chip { background: none; } .chip:hover { background: rgba(255, 255, 255, .6); } .chip[aria-pressed='true'] { background: var(--ink); color: #fff; } }
 /* Every group has a divider on its left. The one that starts a row is cut off, however the row wraps. */
@@ -121,9 +123,15 @@
 }
 /* A phone on its side: every bit of height goes to the board, and the tools move to the edges. */
 @media (max-width: 860px) and (orientation: landscape), (max-height: 520px) {
-  .ed { grid-template: 'top top top' auto 'rail stage tray' minmax(0, 1fr) / 68px minmax(0, 1fr) 250px; }
+  /* The page runs edge to edge, so the notch side gets its own margin. */
+  .ed { grid-template: 'top top top' auto 'rail stage tray' minmax(0, 1fr) / 68px minmax(0, 1fr) 250px; padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
   .ed-rail { flex-direction: column; gap: 2px; padding: 4px; overflow-y: auto; border: 0; border-right: 1px solid var(--line); button { flex: none; min-height: 50px; font-size: 12px; } }
   .ed-tray { border: 0; border-left: 1px solid var(--line); }
   .ed-tools { min-height: 44px; }
   .ed-strip { flex-wrap: nowrap; min-height: 50px; margin-left: 0; padding: 3px 0; overflow-x: auto; scrollbar-width: none; clip-path: none; .pills { flex: none; flex-wrap: nowrap; } .pills:first-child { padding-left: 0; border: 0; } .ed-dim { display: none; } }
+  /* The tray is a narrow column again, not a wide strip, so it goes back to a column's density. */
+  .wall { columns: 3; }
+  .cards, .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .swatches { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .swatch { min-height: 44px; border-radius: 10px; }
 }

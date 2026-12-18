@@ -112,6 +112,13 @@ export const turned = (r: number): number => ((((r + 180) % 360) + 360) % 360) -
 
 export const isLoose = (board: Board, p: Piece): boolean => !(board.snap && isPhoto(p));
 
+/**
+ * Only a plain press starts a drag. On a Mac, Control with a click opens the context menu, which takes
+ * the release for itself, so a drag begun then would never end.
+ */
+const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
+export const pressed = (e: React.PointerEvent): boolean => !e.button && e.isPrimary && !(MAC && e.ctrlKey);
+
 /** Keep at least the middle of a piece on the board, so nothing can be lost over the edge. */
 export const within = (board: Board, x: number, y: number) => ({ x: clamp(x, 0, UNIT), y: clamp(y, 0, heightOf(board)) });
 
@@ -138,7 +145,8 @@ export function pieceKey(e: React.KeyboardEvent, piece: Piece): void {
 }
 
 const pieceElement = (id: string) => document.querySelector<HTMLElement>(`[data-piece="${CSS.escape(id)}"]`);
-export const focusPiece = (id: string): void => pieceElement(id)?.focus();
+/** The paper clips what hangs over its edge. Focus must not scroll it to show the rest, or the board slides. */
+export const focusPiece = (id: string): void => pieceElement(id)?.focus({ preventScroll: true });
 
 /** Delete a piece and move on to its neighbour, so the keyboard never loses its place. */
 export function take(id: string): void {
@@ -146,7 +154,7 @@ export function take(id: string): void {
   if (!board || i < 0) return;
   const next = board.pieces[i + 1] ?? board.pieces[i - 1];
   commit(remove(board, id), { select: null });
-  requestAnimationFrame(() => ((next && pieceElement(next.id)) ?? element)?.focus());
+  requestAnimationFrame(() => ((next && pieceElement(next.id)) ?? element)?.focus({ preventScroll: true }));
 }
 
 /** Enter, or a screen reader's press, goes from a piece to its tools. */
@@ -158,8 +166,10 @@ export function openTools(id: string): void {
 export function copyPiece(id: string): void {
   const { board } = useEditor.getState();
   if (!board) return;
-  const made = duplicate(board, id);
+  const made = duplicate(board, id), keys = !!document.activeElement?.closest('[data-piece]');
   commit(made.board, { select: made.id });
+  // The keys go on working on the piece that is selected, so they follow it to the copy.
+  if (keys) requestAnimationFrame(() => focusPiece(made.id));
 }
 
 export const looseBox = (board: Board, item: Item): { w: number; h: number } => (item.kind === 'photo' ? looseSize(board, item.a) : topFrom(board, item, undefined, 'x'));

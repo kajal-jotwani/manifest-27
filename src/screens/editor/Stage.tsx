@@ -6,7 +6,7 @@ import { castsShadow, PATTERN, patternInk } from '../../paint/board';
 import { commit, preview, select, stopAsking, useEditor } from '../../store/editor';
 import { Art } from '../../ui/Art';
 import { luma } from '../../paint/ink';
-import { addFiles, isLoose, nameOf, openTools, pieceKey, scaled, setStage, toBoard, turned, within } from './pieces';
+import { addFiles, isLoose, nameOf, openTools, pieceKey, pressed, scaled, setStage, toBoard, turned, within } from './pieces';
 import { useCarry } from './carry';
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
@@ -26,6 +26,8 @@ interface Held {
   guides: { x: boolean; y: boolean };
   /** Which side the turn handle was on when the turn began, so it stays under the finger. */
   low?: boolean;
+  /** Whether the piece had one outside handle when the resize began. Swapping handles mid-drag would drop the pointer. */
+  tiny?: boolean;
 }
 
 const MAGNET = 9;
@@ -40,7 +42,7 @@ export function Stage() {
   const low = held?.low ?? (!!chosen && chosen.y - (Math.cos((chosen.r * Math.PI) / 180) * chosen.h) / 2 < H * 0.07);
 
   // On a piece the size of a fingertip, four handles would leave nothing to drag it by. It gets one, outside.
-  const tiny = !!chosen && Math.min(chosen.w, chosen.h) * ((ref.current?.clientWidth ?? 600) / UNIT) < 92;
+  const tiny = held?.tiny ?? (!!chosen && Math.min(chosen.w, chosen.h) * ((ref.current?.clientWidth ?? 600) / UNIT) < 92);
 
   /** Pictures may still be arriving while something is dragged, so a move is always made on the board as it is now. */
   const holding = (id: string): Board | null => { const live = useEditor.getState().board; return live?.pieces.some((p) => p.id === id) ? live : null; };
@@ -86,7 +88,7 @@ export function Stage() {
   }
 
   function grab(e: React.PointerEvent<HTMLButtonElement>, piece: Piece) {
-    if (e.button || !e.isPrimary) return;
+    if (!pressed(e)) return;
     e.stopPropagation();
     e.currentTarget.focus({ preventScroll: true });
     select(piece.id);
@@ -106,17 +108,19 @@ export function Stage() {
   }
 
   const shape = (e: React.PointerEvent, how: 'size' | 'turn') => {
-    if (e.button || !e.isPrimary || !chosen) return;
+    if (!pressed(e) || !chosen) return;
     e.stopPropagation();
     e.preventDefault();
     const start = useEditor.getState().board!, p = chosen, from = toBoard(start, e.clientX, e.clientY), reach = Math.max(Math.hypot(from.x - p.x, from.y - p.y), Math.hypot(p.w, p.h) / 2);
-    setHeld({ id: p.id, float: null, guides: { x: false, y: false }, low });
+    const angle = (x: number, y: number) => (Math.atan2(y - p.y, x - p.x) * 180) / Math.PI, began = angle(from.x, from.y);
+    setHeld({ id: p.id, float: null, guides: { x: false, y: false }, low, tiny });
     follow(e, (cx, cy, shift) => {
       const live = holding(p.id);
       if (!live) return null;
       const at = toBoard(live, cx, cy);
       if (how === 'size') return patch(live, p.id, scaled(live, p, Math.hypot(at.x - p.x, at.y - p.y) / reach));
-      const raw = turned((Math.atan2(at.y - p.y, at.x - p.x) * 180) / Math.PI + (low ? -90 : 90)), near = Math.round(raw / (shift ? 15 : 90)) * (shift ? 15 : 90);
+      // Turned by as much as the pointer has gone round the middle, wherever the handle sits.
+      const raw = turned(p.r + angle(at.x, at.y) - began), near = Math.round(raw / (shift ? 15 : 90)) * (shift ? 15 : 90);
       return patch(live, p.id, { r: turned(shift || Math.abs(raw - near) < 3 ? near : raw) });
     });
   };
@@ -132,7 +136,8 @@ export function Stage() {
           const at = toBoard(saved, e.clientX, e.clientY);
           if (e.dataTransfer.files.length) void addFiles(e.dataTransfer.files, { x: at.x, y: at.y });
         }}>
-        <div ref={ref} tabIndex={-1} role="group" aria-label={`Your board, ${board.name}`} className="stage-paper" data-size={sizeKey(board)} style={paperLook(board)} onPointerDown={(e) => e.target === e.currentTarget && select(null)}>
+        <div ref={ref} tabIndex={-1} role="group" aria-label={`Your board, ${board.name}`} className="stage-paper" data-size={sizeKey(board)} style={paperLook(board)} onPointerDown={(e) => e.target === e.currentTarget && select(null)}
+          onScroll={(e) => { e.currentTarget.scrollTop = 0; e.currentTarget.scrollLeft = 0; }}>
           {board.pieces.map((p) => {
             const mine = held?.id === p.id, lifted = mine && held.float, flat = isPhoto(p) ? board.snap : !castsShadow(p);
             return (
@@ -155,12 +160,12 @@ export function Stage() {
         </div>
         {chosen && !held?.float && (
           <div className="select-layer">
-            <div className={`select-box${held ? ' is-held' : ''}${low ? ' is-low' : ''}`} style={boxOf(chosen, H)}>
+            <div className={`select-box${held ? ' is-held' : ''}${low ? ' is-low' : ''}${tiny ? ' is-tiny' : ''}`} style={boxOf(chosen, H)}>
               {isLoose(board, chosen) && (
                 <>
                   <span className="select-stem" />
                   <span className="handle handle-turn" onPointerDown={(e) => shape(e, 'turn')}><i /></span>
-                  {(tiny ? [low ? 'out-ne' : 'out-se'] : ['nw', 'ne', 'sw', 'se']).map((c) => <span key={c} className={`handle handle-${c}`} onPointerDown={(e) => shape(e, 'size')}><i /></span>)}
+                  {(tiny ? ['out-se'] : ['nw', 'ne', 'sw', 'se']).map((c) => <span key={c} className={`handle handle-${c}`} onPointerDown={(e) => shape(e, 'size')}><i /></span>)}
                 </>
               )}
             </div>

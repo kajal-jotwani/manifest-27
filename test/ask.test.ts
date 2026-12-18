@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLES } from '../src/ask/client';
-import { match, themesIn } from '../src/ask/match';
+import { match, stems, themesIn } from '../src/ask/match';
 import { clean, LIMITS } from '../src/ask/plan';
 import { PHOTOS, photoById, searchPhotos } from '../src/data/photos';
 import { fromTemplate, searchTemplates, TEMPLATES } from '../src/data/templates';
@@ -54,6 +54,43 @@ describe('the built-in matcher', () => {
     expect(first('stop renting, buy a house')).toBe('home');
     expect(first('not only work, but travel')).toBeDefined();
     expect(themesIn('starting a business').map((t) => t.theme.id)).toEqual(['work']);
+  });
+  it('reads `work less` as less work, and `stress less` as calm', () => {
+    const first = (s: string) => themesIn(s)[0]?.theme.id;
+    expect(themesIn('work less')).toEqual([]);
+    expect(themesIn('Travel more. Work less').map((t) => t.theme.id)).toEqual(['travel']);
+    expect(themesIn('work less and travel more').map((t) => t.theme.id)).toEqual(['travel']);
+    expect(themesIn('I want to work less')).toEqual([]);
+    expect(first('Worry about money less')).toBe('money');
+    expect(first('Doubt myself less')).toBe('alone');
+    for (const s of ['Fewer than two coffees a day', 'Less than 3 drinks a week']) expect(themesIn(s), s).toEqual([]);
+    expect(first('stress less')).toBe('calm');
+    expect(first('Less work, more time with my kids')).toBe('people');
+  });
+  it('answers loneliness with people, not with time alone', () => {
+    const first = (s: string) => themesIn(s)[0]?.theme.id;
+    for (const s of ['never alone again', 'stop feeling alone', 'Less alone, more friends', 'less lonely', 'Be alone less', 'I feel lonely']) expect(first(s), s).toBe('people');
+    // Being rid of the fear of being alone is a wish to be good at it.
+    for (const s of ['Stop being afraid of being alone', 'Never be afraid to travel alone']) expect(first(s), s).toBe('alone');
+    expect(match('never alone again').name).toBe('My people');
+    expect(first('travel alone')).toBeDefined();
+  });
+  it('never puts on the board what someone named to be rid of', () => {
+    const tagged = (s: string, word: string) => match(s).photos.filter((id) => ` ${photoById(id)!.name} ${photoById(id)!.tags} `.includes(word));
+    expect(tagged('Less phone time', ' phone')).toEqual([]);
+    expect(match('Fewer than two coffees a day').photos.filter((id) => 'pourover redcup greencup beans cups'.split(' ').includes(id))).toEqual([]);
+  });
+  it('finds pictures by the plain form of a word', () => {
+    const has = (s: string, ids: string) => ids.split(' ').filter((id) => !match(s).photos.includes(id));
+    expect(has('Swim in lakes', 'mistlake dusklake')).toEqual([]);
+    expect(has('More cafes and long brunches', 'cafe')).toEqual([]);
+    expect(has('Learn flying', 'wing')).toEqual([]);
+    expect(stems('going')).toEqual(['going']);
+    expect(stems('lakes')).toEqual(expect.arrayContaining(['lake']));
+  });
+  it('does not stem short words into everything', () => {
+    const plan = match('I am going to run a marathon'), fitness = 'running weights yoga climb wheel surf peak citrus berries sunrise'.split(' ');
+    expect(plan.photos.slice(0, 5).filter((id) => fitness.includes(id)).length).toBeGreaterThan(2);
   });
   it('always makes a good plan, whatever it is given', () => {
     for (const s of [...SAMPLES, '', '   ', 'qwerty', '🌊🌊🌊', 'Quiero viajar más', 'a'.repeat(400), 'adopt a dog, run a marathon, marry my best friend, open a bakery in paris']) {

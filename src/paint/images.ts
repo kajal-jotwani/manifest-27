@@ -81,8 +81,11 @@ export async function addUpload(file: File): Promise<Upload> {
   const k = Math.min(1, LONGEST / Math.max(bitmap.width, bitmap.height)), canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bitmap.width * k));
   canvas.height = Math.max(1, Math.round(bitmap.height * k));
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const clear = file.type === 'image/png' || file.type === 'image/webp' || file.type === 'image/gif';
+  // Pictures that can be see-through stay see-through. Anything else is saved as a JPEG, which cannot,
+  // so it goes onto white paper first rather than onto the black a browser would put behind it.
+  const clear = /^image\/(png|webp|gif|avif|svg\+xml)$/.test(file.type), ctx = canvas.getContext('2d')!;
+  if (!clear) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, clear ? 'image/webp' : 'image/jpeg', 0.9));
   if (!blob) throw new Error('That picture could not be read.');
   const src = UPLOAD + newId(), a = canvas.height / canvas.width, url = URL.createObjectURL(blob);

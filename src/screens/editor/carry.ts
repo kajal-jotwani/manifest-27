@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { newId } from '../../engine/math';
 import { commit, preview, useEditor } from '../../store/editor';
-import { add, toBoard, withItem, type Item } from './pieces';
+import { add, pressed, toBoard, within, withItem, type Item } from './pieces';
 
 /** Something on its way from the tray to the board. */
 interface Carry {
@@ -14,12 +14,19 @@ export const useCarry = create<Carry>(() => ({ item: null, x: 0, y: 0, over: fal
 
 const HOLD = 260;
 
+/** The click that follows a carry is not a tap, so it must not add the item a second time. */
+function swallowClick(target: HTMLElement): void {
+  const quiet = (c: MouseEvent) => { c.preventDefault(); c.stopPropagation(); };
+  target.addEventListener('click', quiet, { capture: true, once: true });
+  setTimeout(() => target.removeEventListener('click', quiet, { capture: true }), 60);
+}
+
 /**
  * A tap adds the item. With a mouse, pulling it out of the tray carries it. On a touch screen the
  * tray has to scroll too, so there it is picked up by holding it for a moment.
  */
 export function lift(e: React.PointerEvent<HTMLElement>, item: Item): void {
-  if (e.button || !e.isPrimary) return;
+  if (!pressed(e)) return;
   const touch = e.pointerType !== 'mouse', id = e.pointerId, sx = e.clientX, sy = e.clientY, target = e.currentTarget, pieceId = newId();
   let carrying = false, moved = false, frame = 0, x = sx, y = sy;
   const pick = () => {
@@ -61,17 +68,24 @@ export function lift(e: React.PointerEvent<HTMLElement>, item: Item): void {
     const { board } = useEditor.getState(), was = carrying;
     end();
     if (!was || !board) return;
-    // The click that follows a drag is not a tap.
-    const quiet = (c: MouseEvent) => { c.preventDefault(); c.stopPropagation(); };
-    target.addEventListener('click', quiet, { capture: true, once: true });
-    setTimeout(() => target.removeEventListener('click', quiet, { capture: true }), 60);
+    swallowClick(target);
     // Held a moment too long, but never moved: that was meant as a tap.
     if (touch && !moved) return add(item);
     const at = toBoard(board, u.clientX, u.clientY);
-    if (at.inside) commit(withItem(board, item, { x: at.x, y: at.y }, pieceId), { select: pieceId });
+    // Let go just past the edge, it still lands on the board, with its middle on the paper.
+    if (at.inside) commit(withItem(board, item, within(board, at.x, at.y), pieceId), { select: pieceId });
   };
   const cancel = (c: PointerEvent) => c.pointerId === id && end();
-  const key = (k: KeyboardEvent) => { if (k.key === 'Escape' && carrying) { k.stopPropagation(); end(); } };
+  const key = (k: KeyboardEvent) => {
+    if (k.key !== 'Escape' || !carrying) return;
+    k.stopPropagation();
+    end();
+    // The button is still down. When it comes up, the click it makes must not add what was just put back.
+    try { target.releasePointerCapture(id); } catch { /* already released */ }
+    const later = (u: PointerEvent) => { if (u.pointerId !== id) return; window.removeEventListener('pointerup', later, true); window.removeEventListener('pointercancel', later, true); if (u.type === 'pointerup') swallowClick(target); };
+    window.addEventListener('pointerup', later, true);
+    window.addEventListener('pointercancel', later, true);
+  };
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
   window.addEventListener('pointercancel', cancel);
