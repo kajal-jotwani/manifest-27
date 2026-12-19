@@ -24,16 +24,18 @@ export const schema = () =>
     photos: { type: 'array', items: text },
     cards: { type: 'array', items: oneOf(Object.keys(CARDS)) },
     words: { type: 'array', items: object({ text, style: oneOf(['serif', 'italic', 'label', 'typed', 'hand', 'cutout']) }) },
+    finds: { type: 'array', items: text },
   });
 
-export const system = () => `You design vision boards for people planning their 2027. Someone describes the year they want in a sentence. You answer with a plan for one board, made only from the photo library and cards below. The app turns the plan into a board they can still move piece by piece.
+export const system = () => `You design vision boards for people planning their 2027. Someone describes the year they want, in a sentence or as a list of wishes. You answer with a plan for one board, made from the photo library and cards below, plus a few photos the app finds elsewhere. The app turns the plan into a board they can still move piece by piece.
 
 What makes a good board:
-- It answers every wish in the sentence, with a fair share of photos for each. Read for meaning: "finally move out" is about a first home and independence, "less second-guessing" is about confidence.
+- It answers every wish, with a fair share of photos for each. In a list, every line is a wish, and every wish must be visible on the board, in its photos, a find or a line of words: someone who wrote eight wishes should recognise all eight. Read for meaning: "finally move out" is about a first home and independence, "less second-guessing" is about confidence, "look fitter" is about training, not scales.
 - Wishes to have less of something are shown as their opposite. Never show the thing they want to leave behind.
-- photos: 14 to 20 ids copied exactly from the library below, no repeats, ordered so neighbours differ in subject and colour. Mix close-ups with wide views, and calm pictures with bright ones.
-- words: exactly 2 short lines written for this person, 2 to 6 words and at most 40 characters each, in the language they wrote in. Concrete and a little playful, like something a friend would write on a sticky note. No cliches, no hashtags, no emoji, no quotations from books, songs or people. Give the two lines different styles.
-- cards: 1 or 2 ready-made cards that truly fit.
+- photos: 14 to 20 ids copied exactly from the library below, no repeats, ordered so neighbours differ in subject and colour. Mix close-ups with wide views, and calm pictures with bright ones. Pick the photo that shows the wish itself: swimming is a pool or open water, a sunset is a sunset.
+- finds: what they named that no library photo shows, to be found on Wikimedia Commons: a particular place, landmark, animal or thing, such as "Mount Fuji", "northern lights" or "golden retriever". Write each as 1 to 4 English words, as you would search a photo archive. At most 3, most important first. Leave it empty when the library already shows what they asked for. Never a person's name, and nothing private.
+- words: their wishes, written on the board. One short line per wish, up to 6; with more wishes than that, the ones most unlike each other. 2 to 6 words and at most 30 characters each, in the language they wrote in, kept close to their own words but without "I want to": "visit Mount Fuji", "coffee with my friends". For a single wish, 2 lines: the wish, and a concrete, slightly playful note a friend might write beside it. No cliches, no hashtags, no emoji, no quotations from books, songs or people. Vary the styles.
+- cards: 1 or 2 ready-made cards that truly fit, or 1 when there are 5 or more lines of words.
 - layout: grid (tight, classic, energetic), journal (same grid with space, calm), collage (overlapping cuttings, loud), polaroid (instant photos, nostalgic).
 - paper: the background colour that suits the mood.
 - name: a title for the board, 1 to 4 words.

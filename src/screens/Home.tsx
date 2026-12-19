@@ -128,7 +128,7 @@ function AskBox() {
           <label htmlFor="year">What do you want 2027 to look like?</label>
           <textarea ref={box} id="year" rows={3} maxLength={LIMITS.sentence} placeholder={SAMPLES[0]} value={sentence} onChange={(e) => setSentence(e.target.value)} />
           <button type="submit" className="cut cut-ink">Make my board</button>
-          <p className="ask-note">Your sentence goes to Claude to plan the board. Your pictures and boards are never sent.</p>
+          <p className="ask-note">Your words go to Claude to plan the board, and what the library lacks is looked up on Wikimedia Commons. Your pictures and boards are never sent.</p>
           <div className="ask-samples"><strong>Or borrow one of these</strong>{SAMPLES.map((s) => <button key={s} type="button" className="text-button" onClick={() => { setSentence(s); box.current?.focus(); }}>{s}</button>)}</div>
         </form>
         <div className="ask-side">
