@@ -31,7 +31,8 @@ export function Toolbar({ board, piece }: { board: Board; piece: Piece | undefin
       ) : <strong>{nameOf(piece)}</strong>}
       {isPhoto(piece) && (
         <>
-          {!isLoose(board, piece) && <Tool icon="resize" name="Resize and turn" run={() => { commit(freed(now(), piece), { select: id }); say(FREED); }} />}
+          {/* The button goes once the grid lets go, so the picture takes the focus and + - and R work straight away. */}
+          {!isLoose(board, piece) && <Tool icon="resize" name="Resize and turn" run={() => { commit(freed(now(), piece), { select: id }); say(FREED); requestAnimationFrame(() => focusPiece(id)); }} />}
           <label className="tool drop-tool"><Icon name="swap" />Swap picture<input className="vh" type="file" accept="image/*" onChange={(e) => { const file = e.target.files?.[0]; if (file) void swapIn(id, file); e.target.value = ''; }} /></label>
           {!board.snap && <label className="tool">Edge<select className="toolbar-select" value={piece.edge} onChange={(e) => commit(setEdge(now(), id, e.target.value as Edge))}>{EDGES.map(([key, name]) => <option key={key} value={key}>{name}</option>)}</select></label>}
         </>
@@ -43,7 +44,12 @@ export function Toolbar({ board, piece }: { board: Board; piece: Piece | undefin
           <span className="tool-group-name" aria-hidden="true">Layer</span>
           {LAYERS.map(([where, icon, name, keys, shown]) => (
             <button key={where} type="button" className="tool tool-icon" aria-label={name} title={`${name} (${shown})`} aria-keyshortcuts={keys} disabled={!layered(board, piece, where)}
-              onClick={() => { const next = layered(now(), piece, where); if (next) commit(next, { select: id }); }}><Icon name={icon} /></button>
+              onClick={(e) => {
+                const next = layered(now(), piece, where), button = e.currentTarget;
+                if (next) commit(next, { select: id });
+                // A button that can go no further is dimmed, and a dimmed button drops the focus: hand it to the piece.
+                requestAnimationFrame(() => { if (button.disabled || !button.isConnected) focusPiece(id); });
+              }}><Icon name={icon} /></button>
           ))}
         </span>
       )}

@@ -248,10 +248,11 @@ export function restack(b: Board, id: string, where: 'front' | 'back' | 'up' | '
   const rest = b.pieces.filter((q) => q !== p);
   let at = where === 'front' ? rest.length : where === 'back' ? 0 : -1;
   if (at < 0) {
-    const step = where === 'up' ? 1 : -1;
+    // In the grid a word can only pass words, and a picture only pictures: reaching the other kind is the end.
+    const step = where === 'up' ? 1 : -1, passable = (q: Piece) => !b.snap || isPhoto(q) === isPhoto(p);
     let j = i + step;
-    while (b.pieces[j] && !overlap(p, b.pieces[j]!)) j += step;
-    if (!b.pieces[j]) return b;
+    while (b.pieces[j] && passable(b.pieces[j]!) && !overlap(p, b.pieces[j]!)) j += step;
+    if (!b.pieces[j] || !passable(b.pieces[j]!)) return b;
     at = j;
   }
   const next = ordered([...rest.slice(0, at), p, ...rest.slice(at)], b.snap);

@@ -144,7 +144,17 @@ export const within = (board: Board, x: number, y: number) => ({ x: clamp(x, 0, 
 
 export function pieceKey(e: React.KeyboardEvent, piece: Piece): void {
   const { board } = useEditor.getState();
-  if (!board || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!board) return;
+  const layer = LAYER_KEYS[e.key];
+  // On many keyboards brackets are typed with Option or AltGr, so only Cmd and a plain Ctrl rule these out.
+  if (layer && !e.metaKey && !(e.ctrlKey && !e.altKey)) {
+    e.preventDefault();
+    e.stopPropagation();
+    const next = layered(board, piece, layer);
+    if (next) commit(next, { select: piece.id });
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
   const far = e.shiftKey ? 40 : 8, loose = isLoose(board, piece), id = piece.id;
   const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] as [number, number] | undefined;
   const done = (next: Board, merge = '') => { e.preventDefault(); e.stopPropagation(); commit(next, { merge: merge && `${merge}-${id}`, select: id }); };
@@ -157,12 +167,6 @@ export function pieceKey(e: React.KeyboardEvent, piece: Piece): void {
   if (e.key === 'r' || e.key === 'R') {
     done(patch(freed(board, piece), id, { r: turned(piece.r + (e.shiftKey ? -5 : 5)) }), 'turn');
     if (!loose) say(FREED);
-    return;
-  }
-  const layer = LAYER_KEYS[e.key];
-  if (layer) {
-    const next = layered(board, piece, layer);
-    if (next) done(next); else e.preventDefault();
     return;
   }
   if (e.key === 'Delete' || e.key === 'Backspace') {

@@ -91,3 +91,35 @@ describe('what sits on top', () => {
     expect(ids(useEditor.getState().board!)).toEqual(ids(b));
   });
 });
+
+describe('layering, as the review found it', () => {
+  const { restack } = await_ops;
+  it('in the grid, a word stepping back past words that do not cover it stops at the pictures, changing nothing', () => {
+    const b = gridBoard(), words = b.pieces.filter((p) => !isPhoto(p));
+    expect(b.auto).toBe(true);
+    for (const w of words) for (const where of ['up', 'down'] as const) {
+      const next = restack(b, w.id, where);
+      // Either it really passes a word it overlaps, or nothing changes at all and auto-tidy stays on.
+      if (next !== b) expect(next.pieces.findLastIndex(isPhoto)).toBeLessThan(next.pieces.findIndex((p) => !isPhoto(p)));
+      else expect(next.auto).toBe(true);
+    }
+    const lonely = { ...b, pieces: [...b.pieces.filter(isPhoto), { ...words[0]!, x: 100, y: 100, w: 60, h: 20, r: 0 }, { ...words[1]!, x: 800, y: 1200, w: 60, h: 20, r: 0 }] };
+    expect(restack(lonely, words[1]!.id, 'down')).toBe(lonely);
+    expect(layered(lonely, lonely.pieces.at(-1)!, 'down')).toBeNull();
+  });
+  it('the bracket keys work when the keyboard needs Option or AltGr to type them', () => {
+    const b = setSnapFree(), photo = b.pieces.find(isPhoto)!;
+    const key = (k: string, mods: Partial<Record<'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey', boolean>>) => ({ ...press(k), ...mods }) as unknown as React.KeyboardEvent;
+    useEditor.setState({ board: b, past: [], future: [], selected: photo.id, draft: null });
+    pieceKey(key('}', { altKey: true }), photo);
+    expect(useEditor.getState().board!.pieces.at(-1)!.id).toBe(photo.id);
+    useEditor.setState({ board: b, past: [], future: [], selected: photo.id, draft: null });
+    pieceKey(key('}', { altKey: true, ctrlKey: true }), photo);
+    expect(useEditor.getState().board!.pieces.at(-1)!.id).toBe(photo.id);
+    useEditor.setState({ board: b, past: [], future: [], selected: photo.id, draft: null });
+    pieceKey(key('}', { ctrlKey: true }), photo);
+    pieceKey(key('}', { metaKey: true }), photo);
+    expect(useEditor.getState().board).toBe(b);
+  });
+});
+const setSnapFree = () => await_ops.setSnap(gridBoard(), false);
