@@ -1,5 +1,5 @@
 import { heightOf } from '../../engine/formats';
-import { addPhoto, addTop, duplicate, looseSize, patch, remove, replacePhoto, stepPhoto } from '../../engine/ops';
+import { addPhoto, addTop, duplicate, looseSize, patch, remove, replacePhoto, restack, setSnap, stepPhoto } from '../../engine/ops';
 import { clamp, newId } from '../../engine/math';
 import { keepInside } from '../../engine/settle';
 import { isPhoto, UNIT, type Board, type Lettering, type Piece, type Place, type TopPiece } from '../../engine/types';
@@ -113,6 +113,26 @@ export const turned = (r: number): number => ((((r + 180) % 360) + 360) % 360) -
 export const isLoose = (board: Board, p: Piece): boolean => !(board.snap && isPhoto(p));
 
 /**
+ * A picture in the grid can be resized and turned too. The grid lets go of every picture, each one
+ * staying exactly where it was, and Undo puts the grid back in one step. Grid pictures touch, so this
+ * one comes in front of the others (still under the words), or it would grow out of sight beneath them.
+ */
+export function freed(board: Board, p: Piece): Board {
+  if (isLoose(board, p)) return board;
+  const free = setSnap(board, false), rest = free.pieces.filter((q) => q.id !== p.id), at = rest.findLastIndex(isPhoto) + 1;
+  return { ...free, pieces: [...rest.slice(0, at), free.pieces.find((q) => q.id === p.id)!, ...rest.slice(at)] };
+}
+export const FREED = 'Your pictures move freely now. Turn on Snap to grid to line them up again.';
+
+export type Layer = 'front' | 'back' | 'up' | 'down';
+/** The board with this piece moved in the stack, or null when it cannot go any further that way. Grid pictures never overlap, so they have no stack. */
+export function layered(board: Board, piece: Piece, where: Layer): Board | null {
+  const next = isLoose(board, piece) ? restack(board, piece.id, where) : board;
+  return next === board ? null : next;
+}
+const LAYER_KEYS: Record<string, Layer> = { ']': 'up', '[': 'down', '}': 'front', '{': 'back' };
+
+/**
  * Only a plain press starts a drag. On a Mac, Control with a click opens the context menu, which takes
  * the release for itself, so a drag begun then would never end.
  */
@@ -124,18 +144,30 @@ export const within = (board: Board, x: number, y: number) => ({ x: clamp(x, 0, 
 
 export function pieceKey(e: React.KeyboardEvent, piece: Piece): void {
   const { board } = useEditor.getState();
-  if (!board || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!board) return;
+  const layer = LAYER_KEYS[e.key];
+  // On many keyboards brackets are typed with Option or AltGr, so only Cmd and a plain Ctrl rule these out.
+  if (layer && !e.metaKey && !(e.ctrlKey && !e.altKey)) {
+    e.preventDefault();
+    e.stopPropagation();
+    const next = layered(board, piece, layer);
+    if (next) commit(next, { select: piece.id });
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
   const far = e.shiftKey ? 40 : 8, loose = isLoose(board, piece), id = piece.id;
   const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] as [number, number] | undefined;
   const done = (next: Board, merge = '') => { e.preventDefault(); e.stopPropagation(); commit(next, { merge: merge && `${merge}-${id}`, select: id }); };
   if (arrow) return done(loose ? patch(board, id, within(board, piece.x + arrow[0] * far, piece.y + arrow[1] * far)) : stepPhoto(board, id, ...arrow), loose ? 'move' : '');
   if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_') {
-    if (loose) return done(patch(board, id, scaled(board, piece, e.key === '+' || e.key === '=' ? 1.06 : 1 / 1.06)), 'size');
-    return say('In the grid, pictures size themselves. Turn off Snap to grid to resize by hand.');
+    done(patch(freed(board, piece), id, scaled(board, piece, e.key === '+' || e.key === '=' ? 1.06 : 1 / 1.06)), 'size');
+    if (!loose) say(FREED);
+    return;
   }
   if (e.key === 'r' || e.key === 'R') {
-    if (loose) return done(patch(board, id, { r: turned(piece.r + (e.shiftKey ? -5 : 5)) }), 'turn');
-    return say('In the grid, pictures stay straight. Turn off Snap to grid to turn them.');
+    done(patch(freed(board, piece), id, { r: turned(piece.r + (e.shiftKey ? -5 : 5)) }), 'turn');
+    if (!loose) say(FREED);
+    return;
   }
   if (e.key === 'Delete' || e.key === 'Backspace') {
     e.preventDefault();

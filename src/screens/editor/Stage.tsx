@@ -161,11 +161,12 @@ export function Stage() {
         {chosen && !held?.float && (
           <div className="select-layer">
             <div className={`select-box${held ? ' is-held' : ''}${low ? ' is-low' : ''}${tiny ? ' is-tiny' : ''}`} style={boxOf(chosen, H)}>
+              {/* In the grid pictures touch, so handles would sit on the neighbours. Resize and turn in the toolbar lets the grid go first. */}
               {isLoose(board, chosen) && (
                 <>
                   <span className="select-stem" />
-                  <span className="handle handle-turn" onPointerDown={(e) => shape(e, 'turn')}><i /></span>
-                  {(tiny ? ['out-se'] : ['nw', 'ne', 'sw', 'se']).map((c) => <span key={c} className={`handle handle-${c}`} onPointerDown={(e) => shape(e, 'size')}><i /></span>)}
+                  <span className="handle handle-turn" title="Turn" onPointerDown={(e) => shape(e, 'turn')}><i /></span>
+                  {(tiny ? ['out-se'] : ['nw', 'ne', 'sw', 'se']).map((c) => <span key={c} className={`handle handle-${c}`} title="Resize" onPointerDown={(e) => shape(e, 'size')}><i /></span>)}
                 </>
               )}
             </div>

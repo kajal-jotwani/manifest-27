@@ -93,7 +93,7 @@ export async function decode(text: string): Promise<Board | null> {
     const flags = num(raw.g, 0, 7, 1), snap = !!(flags & 1), paper = typeof raw.p === 'string' && /^#[0-9a-f]{6}$/i.test(raw.p) ? raw.p : PAPERS[0]![0];
     const board: Board = {
       id: newId(), name: typeof raw.n === 'string' ? raw.n.slice(0, 60) : 'My 2027', ...size, layout: pick(raw.l, LAYOUTS, 'grid'), paper, pattern: pick(raw.t, PATTERNS, 'plain'),
-      snap, gaps: !!(flags & 2), auto: !!(flags & 4), seed: Math.round(num(raw.d, 0, 1e9, 1)), memory: {}, pieces: [...pieces.filter(isPhoto), ...pieces.filter((p) => !isPhoto(p))],
+      snap, gaps: !!(flags & 2), auto: !!(flags & 4), seed: Math.round(num(raw.d, 0, 1e9, 1)), memory: {}, pieces: snap ? [...pieces.filter(isPhoto), ...pieces.filter((p) => !isPhoto(p))] : pieces,
       columns: (Array.isArray(raw.c) ? raw.c : []).slice(0, 12).map((c) => (Array.isArray(c) ? c : []).flatMap((i) => (Number.isInteger(i) ? ids[i] ?? [] : []))),
     };
     if (!snap) return board;

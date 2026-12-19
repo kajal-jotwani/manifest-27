@@ -54,8 +54,11 @@
 .ed-tools { flex: none; display: flex; align-items: center; min-height: 58px; }
 .ed-hint { font-size: 16px; }
 .toolbar { position: relative; z-index: 9; display: flex; align-items: center; gap: 2px; max-width: 100%; padding: 3px 5px 3px 14px; overflow-x: auto; scrollbar-width: none; border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(40, 30, 20, .12), 0 8px 20px rgba(60, 45, 30, .12); strong { flex: none; max-width: 12em; margin-right: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } }
-.tool { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: none; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; &:hover { background: #f1ebe2; } &:focus-within:has(.vh) { outline: 3px solid var(--focus); } }
+.tool { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: none; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; &:hover:not(:disabled) { background: #f1ebe2; } &:disabled { opacity: .38; cursor: default; } &:focus-within:has(.vh) { outline: 3px solid var(--focus); } }
 .drop-tool { position: relative; }
+.tool-group { display: inline-flex; align-items: center; flex: none; margin-inline: 2px; padding-left: 10px; border-left: 1px solid #e6dfd4; border-right: 1px solid #e6dfd4; }
+.tool-group-name { margin-right: 2px; color: #6b6258; font-size: 13px; font-weight: 700; }
+.tool.tool-icon { justify-content: center; min-width: 44px; padding: 0; }
 .toolbar-select, .toolbar-words { flex: none; min-height: 40px; padding: 0 10px; border: 1.5px solid #8d8375; border-radius: 9px; background: #fff; font-size: 16px; font-weight: 600; }
 .toolbar-words { width: 190px; height: 40px; margin-left: -8px; padding-block: 7px; line-height: 1.4; resize: none; }
 
