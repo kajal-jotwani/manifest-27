@@ -10,8 +10,15 @@ import { isPhoto, isTop, UNIT, type Arrangement, type Board, type Edge, type For
 
 const areaOf = (b: Board): Area => ({ height: heightOf(b), gap: b.gaps ? GAP : 0 });
 const tiles = (b: Board) => b.pieces.filter(isPhoto);
-/** Words, cards and tape always sit on top of the pictures. */
-const ordered = (pieces: Piece[]): Piece[] => [...pieces.filter(isPhoto), ...pieces.filter(isTop)];
+/** In the grid, words, cards and tape sit on top of the pictures. On a free board, whatever order was chosen stands. */
+const ordered = (pieces: Piece[], snap = true): Piece[] => (snap ? [...pieces.filter(isPhoto), ...pieces.filter(isTop)] : pieces);
+
+/** Put a new piece into the stack: a picture just above the other pictures, anything else on top of everything. */
+function stacked(b: Board, piece: Piece, above?: string): Piece[] {
+  if (b.snap) return ordered([...b.pieces, piece]);
+  const at = above ? b.pieces.findIndex((p) => p.id === above) : isPhoto(piece) ? b.pieces.findLastIndex(isPhoto) : b.pieces.length - 1;
+  return [...b.pieces.slice(0, at + 1), piece, ...b.pieces.slice(at + 1)];
+}
 
 function packed(b: Board, how: PackOptions = {}): Board {
   if (!b.snap) return b;
@@ -135,7 +142,9 @@ export function resize(b: Board, next: { format?: FormatId; sheet?: SheetId }): 
     return packed({ ...size, memory, columns, pieces: [...tiles(b), ...onTop] }, { keep: holds(columns, tiles(b)) });
   }
   const loose = same ? { photos: tiles(b).map((p) => ({ ...p, y: (p.y * to) / from })), columns: b.columns } : carryPhotos(b, size), back = kept && !kept.snap;
-  return { ...size, memory, columns: back ? kept.columns : loose.columns, pieces: [...tiles(b).map((p, i) => (back ? put(p, loose.photos[i]!) : loose.photos[i]!)), ...onTop] };
+  const moved = new Map<string, Piece>([...tiles(b).map((p, i) => [p.id, back ? put(p, loose.photos[i]!) : loose.photos[i]!] as const), ...onTop.map((p) => [p.id, p] as const)]);
+  // The stack keeps its order at every size.
+  return { ...size, memory, columns: back ? kept.columns : loose.columns, pieces: b.pieces.map((p) => moved.get(p.id)!) };
 }
 
 export function setSnap(b: Board, snap: boolean): Board {
@@ -169,7 +178,7 @@ export function addPhoto(b: Board, photo: { src: string; a: number }, at?: { x: 
   const piece: PhotoPiece = { kind: 'photo', id, src: photo.src, a, edge: 'none', ...spot, ...looseSize(b, a), r: 0 };
   let columns = b.columns;
   if (b.snap && at && columns.length) columns = dropInto(columns, placesOf(b), id, at.x, at.y);
-  return { id, board: packed({ ...b, columns, auto: b.snap && b.auto && !at, pieces: ordered([...b.pieces, piece]) }, { pinned: at && id }) };
+  return { id, board: packed({ ...b, columns, auto: b.snap && b.auto && !at, pieces: stacked(b, piece) }, { pinned: at && id }) };
 }
 
 export function addTop(b: Board, top: TopPiece): Board {
@@ -211,7 +220,7 @@ export function duplicate(b: Board, id: string): { board: Board; id: string } {
   const p = b.pieces.find((q) => q.id === id);
   if (!p) return { board: b, id };
   const copy = keepInside({ ...p, id: newId(), x: p.x + 36, y: p.y + 36 }, heightOf(b), -Math.min(p.w, p.h) / 2);
-  return { id: copy.id, board: packed({ ...b, pieces: ordered([...b.pieces, copy]) }) };
+  return { id: copy.id, board: packed({ ...b, pieces: stacked(b, copy, id) }) };
 }
 
 /** Swap the picture inside a piece. On a free board the piece keeps its place, size and edge. */
@@ -223,10 +232,28 @@ export function setEdge(b: Board, id: string, edge: Edge): Board {
   return { ...b, pieces: b.pieces.map((p) => (p.id === id && isPhoto(p) ? withEdge(p, edge) : p)) };
 }
 
-/** Bring a piece in front of, or send it behind, the others of its kind. */
-export function restack(b: Board, id: string, where: 'front' | 'back'): Board {
-  const p = b.pieces.find((q) => q.id === id);
+const overlap = (p: Place, q: Place): boolean => {
+  const a = bounds(p), c = bounds(q);
+  return Math.abs(p.x - q.x) * 2 < a.w + c.w && Math.abs(p.y - q.y) * 2 < a.h + c.h;
+};
+
+/**
+ * Change what sits in front of what. `front` and `back` go all the way; `up` and `down` go past the next
+ * piece that actually covers this one, so every press shows. On a free board any piece can go over any
+ * other, pictures over words included. In the grid, pictures stay under words, cards and tape.
+ */
+export function restack(b: Board, id: string, where: 'front' | 'back' | 'up' | 'down'): Board {
+  const i = b.pieces.findIndex((q) => q.id === id), p = b.pieces[i];
   if (!p) return b;
   const rest = b.pieces.filter((q) => q !== p);
-  return { ...b, pieces: ordered(where === 'front' ? [...rest, p] : [p, ...rest]) };
+  let at = where === 'front' ? rest.length : where === 'back' ? 0 : -1;
+  if (at < 0) {
+    const step = where === 'up' ? 1 : -1;
+    let j = i + step;
+    while (b.pieces[j] && !overlap(p, b.pieces[j]!)) j += step;
+    if (!b.pieces[j]) return b;
+    at = j;
+  }
+  const next = ordered([...rest.slice(0, at), p, ...rest.slice(at)], b.snap);
+  return next.every((q, n) => q === b.pieces[n]) ? b : { ...b, auto: false, pieces: next };
 }
