@@ -44,7 +44,7 @@ function onlyThePlan(raw) {
     name: short(raw?.name, 60), layout: short(raw?.layout, 12), paper: short(raw?.paper, 7),
     photos: list(raw?.photos).filter((id) => KNOWN.has(id)).slice(0, 24),
     cards: list(raw?.cards).slice(0, 4).map((id) => short(id, 12)),
-    words: list(raw?.words).slice(0, 6).map((w) => ({ text: short(w?.text, 80), style: short(w?.style, 12) })),
+    words: list(raw?.words).slice(0, 6).map((w) => ({ text: short(w?.text, 80), style: short(w?.style, 12), photo: short(w?.photo, 40), find: short(w?.find, 60) })),
     finds: list(raw?.finds).slice(0, 3).map((f) => short(f, 60)),
   };
 }
