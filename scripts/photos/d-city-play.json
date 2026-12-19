@@ -20,18 +20,18 @@
   {"id":"seaside","kind":"play","title":"File:Woman looking off into the sea (Unsplash).jpg","name":"looking out to sea","tags":"sea alone woman calm solo travel freedom think peace","ratio":1.333,"fx":0.5,"fy":0.7},
   {"id":"marble","kind":"play","title":"File:Album met prenten over de zeven sacramenten, de zeven geestelijke werken van barmhartigheid en de zeven werken van barm, RP-P-2014-19.jpg","name":"swirled marble paper","tags":"marble swirl paint art pattern paper creative craft","ratio":1.25,"fx":0.5,"fy":0.5},
   {"id":"puppy","kind":"play","title":"File:Woman holds sleeping puppy (Unsplash).jpg","name":"sleepy puppy in arms","tags":"puppy dog adopt pet love cuddle cosy","ratio":1,"fx":0.42,"fy":0.5},
-  {"id":"running","kind":"play","title":"File:Running along the beach (Unsplash).jpg","name":"beach run","tags":"running run marathon fitness health beach morning strong","ratio":1.25,"fx":0.5,"fy":0.6},
-  {"id":"weights","kind":"play","title":"File:Pair of 8kg dumbbells (Unsplash).jpg","name":"silver dumbbells","tags":"weights gym strong strength lift fitness health training","ratio":1,"fx":0.5,"fy":0.5},
-  {"id":"yoga","kind":"play","title":"File:Yoga Uyuni Salt Flat (Unsplash).jpg","name":"yoga at sunset","tags":"yoga stretch balance calm health body mind sunset","ratio":1.25,"fx":0.53,"fy":0.6},
+  {"id":"running","kind":"sport","title":"File:Running along the beach (Unsplash).jpg","name":"beach run","tags":"running run marathon fitness health beach morning strong","ratio":1.25,"fx":0.5,"fy":0.6},
+  {"id":"weights","kind":"sport","title":"File:Pair of 8kg dumbbells (Unsplash).jpg","name":"silver dumbbells","tags":"weights gym strong strength lift fitness health training","ratio":1,"fx":0.5,"fy":0.5},
+  {"id":"yoga","kind":"sport","title":"File:Yoga Uyuni Salt Flat (Unsplash).jpg","name":"yoga at sunset","tags":"yoga stretch balance calm health body mind sunset","ratio":1.25,"fx":0.53,"fy":0.6},
   {"id":"concert","kind":"play","title":"File:Enjoying the concert (Unsplash).jpg","name":"hands up at a concert","tags":"concert music crowd night dance fun live festival","ratio":1.25,"fx":0.5,"fy":0.45},
   {"id":"balloons","kind":"play","title":"File:Hot Air Balloon Ride (Unsplash).jpg","name":"hot air balloons","tags":"balloon fly adventure joy travel turkey bucket list","ratio":1.25,"fx":0.52,"fy":0.45},
   {"id":"vinyl","kind":"play","title":"File:Orange vinyl and stylus (Unsplash).jpg","name":"orange record spinning","tags":"vinyl record music listen retro evening home","ratio":1,"fx":0.5,"fy":0.5},
   {"id":"guitar","kind":"play","title":"File:Guitar on patterned blankets (Unsplash).jpg","name":"guitar on a blanket","tags":"guitar music learn play song hobby creative","ratio":1.333,"fx":0.5,"fy":0.5},
   {"id":"disco","kind":"play","title":"File:Disco Ball (Unsplash).jpg","name":"disco ball","tags":"disco party dance night fun sparkle celebrate birthday","ratio":1,"fx":0.5,"fy":0.5},
   {"id":"skate","kind":"play","title":"File:Sunset skateboarding (Unsplash).jpg","name":"skateboard at sunset","tags":"skate skateboard sunset fun play street youth learn","ratio":0.75,"fx":0.6,"fy":0.6},
-  {"id":"surf","kind":"play","title":"File:A surfer surfing on the ocean (Unsplash).jpg","name":"surfer in a blue wave","tags":"surf surfing wave ocean brave learn adventure sport","ratio":0.667,"fx":0.42,"fy":0.5},
+  {"id":"surf","kind":"sport","title":"File:A surfer surfing on the ocean (Unsplash).jpg","name":"surfer in a blue wave","tags":"surf surfing wave ocean brave learn adventure sport","ratio":0.667,"fx":0.42,"fy":0.5},
   {"id":"pool","kind":"play","title":"File:Exotic swimming pool at sunset (Unsplash).jpg","name":"palm pool at dusk","tags":"pool swim holiday palms night resort rest luxury summer","ratio":0.8,"fx":0.5,"fy":0.55},
   {"id":"hands","kind":"play","title":"File:Holding hands in a meadow (Unsplash).jpg","name":"holding hands","tags":"hands love couple relationship romance marriage together partner","ratio":1.333,"fx":0.5,"fy":0.55},
   {"id":"friends","kind":"play","title":"File:Orange sunset celebration (Unsplash).jpg","name":"friends at sunset","tags":"friends dance celebrate together joy sunset laugh people","ratio":0.75,"fx":0.55,"fy":0.5},
-  {"id":"climb","kind":"play","title":"File:Mountain Climber In Mountains (Unsplash).jpg","name":"climber on a summit","tags":"climb mountain summit brave goal strong hike adventure","ratio":1.25,"fx":0.64,"fy":0.5}
+  {"id":"climb","kind":"sport","title":"File:Mountain Climber In Mountains (Unsplash).jpg","name":"climber on a summit","tags":"climb mountain summit brave goal strong hike adventure","ratio":1.25,"fx":0.64,"fy":0.5}
 ]

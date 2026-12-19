@@ -21,11 +21,13 @@ interface Theme {
   title: string;
 }
 
-const THEMES: Theme[] = [
+export const THEMES: Theme[] = [
   { id: 'travel', title: 'Passport year', hears: 'travel trip abroad passport flight fly$ flying holiday vacation explor world country countries backpack adventur europe asia italy paris japan greece island wander road visit see$', photos: 'maldives packing canal paris sightsee littlecar castle wing whitetown lanterns desert roadtrip train valley coast sailboat', cards: 'pass yes wait', says: ['book the flight', 'window seat, always', 'somewhere new'], paper: '#e6d8c8', layout: 'grid' },
   { id: 'beach', title: 'Salt and sun', hears: 'beach sea$ ocean sun$ sunny summer swim tropic coast wave surf warm island', photos: 'maldives bungalow palms wave beachsand surf pool seaside flamingo sailboat', cards: 'sun yes', says: ['salt in my hair', 'more sea, please'], paper: '#bccbd8', layout: 'grid' },
   { id: 'alone', title: 'Table for one', hears: 'alone solo myself independen freedom free$ own$ single brave courage fear scared bold confiden', photos: 'seaside coast wing climb roadtrip reading peak takeaway', cards: 'goal anyway her', says: ['table for one, happily', 'braver than last year'], paper: '#e6d8c8', layout: 'grid' },
-  { id: 'fitness', title: 'Stronger', hears: 'strong gym fit$ fitness run$ running runner marathon exercise workout health weight muscle train$ training yoga body lift half$ 5k 10k climb hike hiking', photos: 'running weights yoga climb wheel surf peak citrus berries sunrise', cards: 'time goal finish', says: ['strong looks good on me', 'one more lap'], paper: '#c9d3c0', layout: 'grid' },
+  { id: 'fitness', title: 'Stronger', hears: 'strong gym fit$ fitness run$ running runner marathon exercise workout health weight muscle train$ training yoga body lift half$ 5k 10k climb hike hiking swim swimming swimmer laps lap$ box$ boxing boxer pilates squat deadlift calisthenic stretch cardio sprint triathlon', photos: 'running weights squat laps marathon dips punch track pilates trailrun yoga laces stretch oceanpool climb citrus', cards: 'time goal finish', says: ['strong looks good on me', 'one more lap'], paper: '#c9d3c0', layout: 'grid' },
+  { id: 'thrill', title: 'Bucket list', hears: 'skydiv parachut paraglid glid bungee scuba diving dive$ diver snorkel kayak paddl raft rafting thrill adrenalin extreme jump$ jumping cliff zipline surf surfing wakeboard bucket fearless', photos: 'skydive paraglide scuba sunsurf leap kayak rapids surf paddle ski snowboard climb', cards: 'goal sayyes', says: ['jump first, think later', 'say yes to the sky'], paper: '#bccbd8', layout: 'grid' },
+  { id: 'sport', title: 'Game on', hears: 'sport$ sports tennis golf basketball hoops football soccer cycling cyclist bike$ biking ski$ skiing snowboard padel volleyball badminton cricket skate', photos: 'tennis golf hoops cycling ski snowboard hiking wheel skate running', cards: 'goal finish', says: ['game on', 'practice, then play'], paper: '#c9d3c0', layout: 'grid' },
   { id: 'home', title: 'Home, finally', hears: 'home house apartment flat$ move moving rent mortgage decorat kitchen garden nest place room plant cosy cozy', photos: 'room kitchen door keys shelf plants window vase bed stairs candle', cards: 'home', says: ['my own front door', 'keys in hand'], paper: '#f1d8da', layout: 'journal' },
   { id: 'calm', title: 'Slow living', hears: 'slow calm sleep rest$ resting peace quiet soft relax breathe mindful meditat less stress anxi balance gentle simple offline screen phone heal therapy burnout', photos: 'bed candle mistlake bath kitchen lilies tea clouds window cat sunrise lavender', cards: 'slow rest', says: ['nothing to prove', 'soft is strong'], paper: '#f1d8da', layout: 'journal' },
   { id: 'reading', title: 'One more chapter', hears: 'read$ reading reader book books novel librar stor', photos: 'reading books library shelf tea letters', cards: 'slow list', says: ['one more chapter'], paper: '#f4efe9', layout: 'journal' },
@@ -41,7 +43,7 @@ const THEMES: Theme[] = [
   { id: 'joy', title: 'Main character', hears: 'happy happier happiness joy fun$ laugh play smile bright colour color glow yes main character', photos: 'flamingo balloons sunflower disco hibiscus skate pool citrus', cards: 'sayyes sun neon', says: ['more of this', 'loudly happy'], paper: '#f1d8da', layout: 'collage' },
 ];
 
-const STOP = new Set('a an and the to of for in on at my me i want wants more less no not stop finally get getting be being have with this that year 2027 really just start again would like going doing'.split(' '));
+const STOP = new Set('a an and the to of for in on at my me i want wants more less no not stop finally get getting be being have with this that year 2027 really just start again would like going doing over under three times once twice every week weekend weekends day days month first'.split(' '));
 
 /** `Less work` is not a wish for work, so what follows one of these is skipped until the thought ends. */
 const AWAY = new Set('less fewer no stop quit without never'.split(' '));
@@ -57,6 +59,20 @@ const FILLER = 'sunrise takeaway lilies palms peak window croissant roses tulips
 
 const wordsOf = (text: string): string[] => text.toLowerCase().normalize('NFKD').replace(/[̀-ͯ’']/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const hears = (theme: Theme, word: string): boolean => theme.hears.split(' ').some((h) => (h.endsWith('$') ? word === h.slice(0, -1) : h.length > 2 && word.startsWith(h)));
+
+/**
+ * `learn golf`, `learn to scuba dive` and `play tennis` are wishes for golf, diving and tennis, not for school or fun
+ * in general. Only the thing named straight after counts: `learn and travel` still wants to learn.
+ */
+const LEADS = /^(learn|learning|play|playing|try|trying)$/, SMALL = new Set(['to', 'the', 'a', 'an', 'how', 'some', 'my']);
+function leadsOn(words: string[], i: number): boolean {
+  if (!LEADS.test(words[i]!)) return false;
+  // Small words (to, be, really, with, my, not...) are skipped; `and`, `but` and `more` start the next wish.
+  let j = i + 1;
+  while (words[j] && !ONWARD.has(words[j]!) && (STOP.has(words[j]!) || SMALL.has(words[j]!) || AWAY.has(words[j]!))) j++;
+  const object = words[j];
+  return !!object && !ONWARD.has(object) && THEMES.some((t) => hears(t, object) && !hears(t, words[i]!));
+}
 
 /** The words someone used for what they do want. */
 function wanted(sentence: string): string[] {
@@ -75,7 +91,7 @@ function wanted(sentence: string): string[] {
       } else if (AWAY.has(word)) { away = true; near = true; }
       else if (word === 'and' || word === 'but' || (word === 'more' && last !== 'no')) { away = false; opening = true; }
       else if (away && near && LONELY.test(word)) { out.push('lonely'); kept = i; bare = false; near = false; }
-      else if (!STOP.has(word) && (!away || RELIEF.test(word) || LONELY.test(word))) { out.push(word); kept = i; bare = opening; }
+      else if (!STOP.has(word) && (!away || RELIEF.test(word) || LONELY.test(word)) && !leadsOn(words, i)) { out.push(word); kept = i; bare = opening; }
       // `Stop being afraid of being alone` is not loneliness: something else came between.
       if (near && !AWAY.has(word) && !LINK.has(word)) near = false;
       if (!STOP.has(word) && !AWAY.has(word)) opening = false;
@@ -99,7 +115,11 @@ export function match(sentence: string): Plan {
   const words = wanted(sentence).filter((w) => w.length > 2 && !RELIEF.test(w));
 
   // Photos that match the sentence's own words come first: "tulips" should put tulips on the board.
-  const named = (p: Photo) => words.filter((w) => stems(w).some((stem) => ` ${p.name} ${p.tags}`.includes(` ${stem}`))).length;
+  // The word itself may start a longer one (`surf` finds surfing); a cut-down stem must be a whole word (`laps` is not `laptop`).
+  const named = (p: Photo) => {
+    const text = ` ${p.name} ${p.tags} `;
+    return words.filter((w) => text.includes(` ${w}`) || stems(w).some((stem) => stem !== w && text.includes(` ${stem} `))).length;
+  };
   PHOTOS.map((p) => ({ p, hits: named(p) })).filter((x) => x.hits).sort((a, b) => b.hits - a.hits).slice(0, 6).forEach((x) => take(x.p.id));
 
   // Then deal from each theme in turn, so three wishes get three shares of the board.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SAMPLES } from '../src/ask/client';
-import { match, stems, themesIn } from '../src/ask/match';
+import { match, stems, THEMES, themesIn } from '../src/ask/match';
 import { clean, LIMITS } from '../src/ask/plan';
 import { PHOTOS, photoById, searchPhotos } from '../src/data/photos';
 import { fromTemplate, searchTemplates, TEMPLATES } from '../src/data/templates';
@@ -16,6 +16,10 @@ describe('the photo library', () => {
   });
   it('finds what people type', () => {
     for (const word of ['coffee', 'beach', 'dog', 'mountains', 'travel', 'book']) expect(searchPhotos(word).length, word).toBeGreaterThan(0);
+  });
+  it('has fitness, swimming, adventure and sport to choose from', () => {
+    expect(searchPhotos('', 'sport').length).toBeGreaterThanOrEqual(30);
+    for (const word of ['gym', 'swim', 'skydiving', 'paragliding', 'surfing', 'scuba', 'tennis', 'boxing', 'marathon', 'yoga']) expect(searchPhotos(word).length, word).toBeGreaterThan(0);
   });
 });
 
@@ -36,6 +40,33 @@ describe('the templates', () => {
 });
 
 describe('the built-in matcher', () => {
+  it('only deals photos that are in the library', () => {
+    for (const t of THEMES) expect(t.photos.split(' ').filter((id) => !photoById(id)), t.id).toEqual([]);
+  });
+  it('makes fitness, adventure and sport boards from their own photos', () => {
+    const first = (s: string) => themesIn(s)[0]?.theme.id;
+    expect(first('Hit the gym, swim laps, box twice a week')).toBe('fitness');
+    expect(first('Skydive, paraglide and learn to scuba dive')).toBe('thrill');
+    expect(first('Learn tennis and golf')).toBe('sport');
+    const sporty = (s: string) => match(s).photos.filter((id) => photoById(id)!.kind === 'sport').length;
+    for (const s of ['Run a marathon and get strong at the gym', 'Skydive and surf', 'Play tennis every week']) expect(sporty(s), s).toBeGreaterThanOrEqual(5);
+    expect(match('Skydive this year').photos).toContain('skydive');
+    // `learn golf` is about golf: no books or graduation caps.
+    for (const s of ['Play tennis every weekend, learn golf and go skiing', 'Learn to scuba dive and surf']) {
+      expect(themesIn(s).map((t) => t.theme.id), s).not.toContain('study');
+      expect(match(s).photos.filter((id) => 'books library graduation guitar studio'.split(' ').includes(id)), s).toEqual([]);
+    }
+    expect(themesIn('Learn Spanish and pass my exams')[0]?.theme.id).toBe('study');
+    // Only the thing named right after counts: `learn and travel` still wants to learn.
+    const heard = (s: string) => themesIn(s).map((t) => t.theme.id);
+    for (const s of ['Learn and travel', 'I want to learn and travel', 'Keep learning, travel the world', 'Learn. Travel. Love.', 'Learn more, worry less, travel more', 'Read, learn, cook']) expect(heard(s), s).toContain('study');
+    for (const s of ['Travel, play, rest', 'Play, travel, laugh']) expect(heard(s), s).toContain('joy');
+    // ...and small words in between do not hide what is being learned or played.
+    for (const s of ['Learning to be confident', 'Learn to really relax', 'Learn to not stress', 'Learn to get fit', 'Learn to finally rest']) expect(heard(s), s).not.toContain('study');
+    for (const s of ['Play with my dog', 'Play with my kids']) expect(heard(s), s).not.toContain('joy');
+    // A cut-down word must match a whole word: laps is not a laptop.
+    expect(match('Swim laps every morning').photos).not.toContain('laptop');
+  });
   it('hears every wish in a sentence', () => {
     const heard = (s: string) => themesIn(s).map((t) => t.theme.id);
     expect(heard(SAMPLES[0]!)).toEqual(expect.arrayContaining(['travel', 'alone', 'fitness', 'home']));
@@ -89,8 +120,10 @@ describe('the built-in matcher', () => {
     expect(stems('lakes')).toEqual(expect.arrayContaining(['lake']));
   });
   it('does not stem short words into everything', () => {
-    const plan = match('I am going to run a marathon'), fitness = 'running weights yoga climb wheel surf peak citrus berries sunrise'.split(' ');
-    expect(plan.photos.slice(0, 5).filter((id) => fitness.includes(id)).length).toBeGreaterThan(2);
+    // `going` once became `go`, and pulled in everything tagged golden or goal.
+    const plan = match('I am going to run a marathon');
+    expect(plan.photos.filter((id) => 'coast canal notebook stairs'.split(' ').includes(id))).toEqual([]);
+    expect(plan.name).toBe('Stronger');
   });
   it('always makes a good plan, whatever it is given', () => {
     for (const s of [...SAMPLES, '', '   ', 'qwerty', '🌊🌊🌊', 'Quiero viajar más', 'a'.repeat(400), 'adopt a dog, run a marathon, marry my best friend, open a bakery in paris']) {

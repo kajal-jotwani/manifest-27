@@ -1,6 +1,6 @@
 # Photo credits
 
-The 126 photos in the library are in the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Each one was taken from Wikimedia Commons, where its own page carries that licence. Nobody asks for credit, and they all deserve it.
+The 152 photos in the library are in the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Each one was taken from Wikimedia Commons, where its own page carries that licence. Nobody asks for credit, and they all deserve it.
 
 This file is written by `scripts/photos.mjs`.
 
@@ -132,3 +132,29 @@ This file is written by `scripts/photos.mjs`.
 | holding hands (`hands`) | andrew welch andrewwelch3 | [Commons page](https://commons.wikimedia.org/wiki/File:Holding_hands_in_a_meadow_%28Unsplash%29.jpg) |
 | friends at sunset (`friends`) | Levi Guzman homeschool | [Commons page](https://commons.wikimedia.org/wiki/File:Orange_sunset_celebration_%28Unsplash%29.jpg) |
 | climber on a summit (`climb`) | Wynand van Poortvliet wwwynand | [Commons page](https://commons.wikimedia.org/wiki/File:Mountain_Climber_In_Mountains_%28Unsplash%29.jpg) |
+| outdoor bar dips (`dips`) | Keit Trysh tryshphoto | [Commons page](https://commons.wikimedia.org/wiki/File:Dubai_workout_%28Unsplash%29.jpg) |
+| punching bag in light (`punch`) | Theresa Greenfield | [Commons page](https://commons.wikimedia.org/wiki/File:Theresagreenfield_-_50342643997.jpg) |
+| rooftop stretch (`stretch`) | Autumn Goodman auttgood | [Commons page](https://commons.wikimedia.org/wiki/File:Autumn_Goodman_2017-04-19_%28Unsplash%29.jpg) |
+| pilates reformer studio (`pilates`) | Maddi Bazzocco | [Commons page](https://commons.wikimedia.org/wiki/File:Pilates_reformer.jpg) |
+| heavy barbell squat (`squat`) | Binyamin Mellish | [Commons page](https://commons.wikimedia.org/wiki/File:Man_lifting_a_heavy_barbell.jpg) |
+| indoor lap pool (`laps`) | Artem Verbo artemverbo | [Commons page](https://commons.wikimedia.org/wiki/File:Swimming_laps_%28Unsplash_rAyIvNqlwCY%29.jpg) |
+| ocean lap pool (`oceanpool`) | Alex wong killerfvith | [Commons page](https://commons.wikimedia.org/wiki/File:Swimming_pools_at_the_coast_%28Unsplash%29.jpg) |
+| aerial running track (`track`) | Marvin Ronsdorf marvin_ronsdorf | [Commons page](https://commons.wikimedia.org/wiki/File:Berlin,_Deutschland_%28Unsplash_sX9_SHIqH4w%29.jpg) |
+| marathon race day (`marathon`) | Martins Zemlickis mzemlickis | [Commons page](https://commons.wikimedia.org/wiki/File:Brussels_marathon_runners_%28Unsplash%29.jpg) |
+| country road run (`trailrun`) | Jenny Hill jennyhill | [Commons page](https://commons.wikimedia.org/wiki/File:Runner_%28Unsplash%29.jpg) |
+| lacing running shoes (`laces`) | Alexander Redl alexanderredl | [Commons page](https://commons.wikimedia.org/wiki/File:Sprinting_in_Vienna_%28Unsplash%29.jpg) |
+| tandem skydive above clouds (`skydive`) | SkydivePhoto | [Commons page](https://commons.wikimedia.org/wiki/File:Skydive_Tandem_jump.jpg) |
+| paragliders in blue sky (`paraglide`) | Protokitoy | [Commons page](https://commons.wikimedia.org/wiki/File:Parapente_au_dessus_du_lac_d%27annecy.jpg) |
+| scuba diver with pufferfish (`scuba`) | Ryland.cairns | [Commons page](https://commons.wikimedia.org/wiki/File:Scuba_Diving_Samaesan_Island.jpg) |
+| surfer in golden light (`sunsurf`) | Austin Neill arstyy | [Commons page](https://commons.wikimedia.org/wiki/File:Surfer_surfing_the_wave_%28Unsplash%29.jpg) |
+| kayaking turquoise mountain lake (`kayak`) | Kalen Emsley kalenemsley | [Commons page](https://commons.wikimedia.org/wiki/File:Follow_@kalenemsley_on_ig_%28Unsplash%29.jpg) |
+| cliff jump into sea (`leap`) | Carl Cerstrand cerstrand | [Commons page](https://commons.wikimedia.org/wiki/File:Carl_Cerstrand_2016-04-05_%28Unsplash%29.jpg) |
+| kayaking into pink sunset (`paddle`) | Pete Nowicki shadypete | [Commons page](https://commons.wikimedia.org/wiki/File:Rowing_into_the_sunset_%28Unsplash%29.jpg) |
+| white-water rafting rapids (`rapids`) | Hamdigumus | [Commons page](https://commons.wikimedia.org/wiki/File:Rafting,_F%C4%B1rt%C4%B1na_Deresi,_Rize_2014.jpg) |
+| tennis on blue court (`tennis`) | Christopher Burns christopher__burns | [Commons page](https://commons.wikimedia.org/wiki/File:Swing_%28Unsplash%29.jpg) |
+| golfer mid swing (`golf`) | Courtney Prather courtmarie | [Commons page](https://commons.wikimedia.org/wiki/File:Swing_1_%28Unsplash%29.jpg) |
+| pastel basketball court (`hoops`) | Steven Wei stevenwei | [Commons page](https://commons.wikimedia.org/wiki/File:Outdoor_basketball_court_%28Unsplash%29.jpg) |
+| cycling country road (`cycling`) | David Marcu davidmarcu | [Commons page](https://commons.wikimedia.org/wiki/File:Cycling_in_the_countryside_%28Unsplash%29.jpg) |
+| snowboarder powder spray (`snowboard`) | Joshua Reddekopp joshuaryanphoto | [Commons page](https://commons.wikimedia.org/wiki/File:Snowboarder_at_resort_%28Unsplash%29.jpg) |
+| hiker mountain summit (`hiking`) | Lionello DelPiccolo liodp | [Commons page](https://commons.wikimedia.org/wiki/File:Backpacking_across_Europe_%28Unsplash%29.jpg) |
+| skier backflip blue sky (`ski`) | Nick Smith nicksmith | [Commons page](https://commons.wikimedia.org/wiki/File:Flipping_skier_%28Unsplash%29.jpg) |
