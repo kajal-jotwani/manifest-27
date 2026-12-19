@@ -67,8 +67,9 @@ const hears = (theme: Theme, word: string): boolean => theme.hears.split(' ').so
 const LEADS = /^(learn|learning|play|playing|try|trying)$/, SMALL = new Set(['to', 'the', 'a', 'an', 'how', 'some', 'my']);
 function leadsOn(words: string[], i: number): boolean {
   if (!LEADS.test(words[i]!)) return false;
+  // Small words (to, be, really, with, my, not...) are skipped; `and`, `but` and `more` start the next wish.
   let j = i + 1;
-  while (SMALL.has(words[j] ?? '')) j++;
+  while (words[j] && !ONWARD.has(words[j]!) && (STOP.has(words[j]!) || SMALL.has(words[j]!) || AWAY.has(words[j]!))) j++;
   const object = words[j];
   return !!object && !ONWARD.has(object) && THEMES.some((t) => hears(t, object) && !hears(t, words[i]!));
 }

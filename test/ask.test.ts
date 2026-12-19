@@ -61,6 +61,9 @@ describe('the built-in matcher', () => {
     const heard = (s: string) => themesIn(s).map((t) => t.theme.id);
     for (const s of ['Learn and travel', 'I want to learn and travel', 'Keep learning, travel the world', 'Learn. Travel. Love.', 'Learn more, worry less, travel more', 'Read, learn, cook']) expect(heard(s), s).toContain('study');
     for (const s of ['Travel, play, rest', 'Play, travel, laugh']) expect(heard(s), s).toContain('joy');
+    // ...and small words in between do not hide what is being learned or played.
+    for (const s of ['Learning to be confident', 'Learn to really relax', 'Learn to not stress', 'Learn to get fit', 'Learn to finally rest']) expect(heard(s), s).not.toContain('study');
+    for (const s of ['Play with my dog', 'Play with my kids']) expect(heard(s), s).not.toContain('joy');
     // A cut-down word must match a whole word: laps is not a laptop.
     expect(match('Swim laps every morning').photos).not.toContain('laptop');
   });
