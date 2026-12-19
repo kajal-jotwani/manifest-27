@@ -2,6 +2,7 @@ import { createStore, delMany, get, keys, set } from 'idb-keyval';
 import { useEffect, useState } from 'react';
 import { photoById } from '../data/photos';
 import { newId } from '../engine/math';
+import { until } from '../ask/commons';
 
 /** Pictures come from two places: the built-in library, and the person's own device (`up:` ids, kept in IndexedDB). */
 const pictures = createStore('manifest-2027-pictures', 'pictures');
@@ -121,11 +122,12 @@ const fetched = new Map<string, Promise<Upload>>();
  */
 export function addFromWeb(url: string, from: Credit, signal?: AbortSignal): Promise<Upload> {
   const known = fetched.get(from.page);
-  if (known) return known;
+  if (known) return until(known, signal);
   const job = (async () => {
     const kept = (await listUploads()).find((u) => u.from?.page === from.page);
     if (kept) return kept;
-    const res = await fetch(url, { signal, credentials: 'omit' });
+    // Not stopped with the asker: someone else may be waiting for the same picture.
+    const res = await fetch(url, { credentials: 'omit' });
     const type = res.headers.get('content-type') ?? '';
     if (!res.ok || !type.startsWith('image/')) throw new Error('That picture could not be fetched.');
     const upload = await addUpload(await res.blob(), from);
@@ -134,7 +136,7 @@ export function addFromWeb(url: string, from: Credit, signal?: AbortSignal): Pro
   })();
   fetched.set(from.page, job);
   job.catch(() => fetched.delete(from.page));
-  return job;
+  return until(job, signal);
 }
 
 /** Some formats only open through an <img>, such as SVG, or HEIC in Safari. */

@@ -55,9 +55,12 @@ export function judge(page: Page, asked: string[]): (Found & { score: number }) 
   const a = info.height / info.width;
   if (Math.min(info.width, info.height) < 600 || a < 0.5 || a > 2) return null;
   const title = page.title.replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' ').trim();
-  const said = words(title), hits = asked.filter((w) => said.some((s) => s.startsWith(w))).length;
-  // Search also matches a file's description, which is often a list of everything near it. The name must say it.
-  if (asked.length && !hits) return null;
+  // Whole words only: `mount` is not `mountain`. Plurals and `Mt` for `Mount` count.
+  const said = words(title), has = (w: string) => said.some((s) => s === w || s === `${w}s` || s === `${w}es` || (w === 'mount' && s === 'mt') || (w === 'mt' && s === 'mount'));
+  const hits = asked.filter(has).length, distinct = asked.filter((w) => !GENERIC.test(w));
+  // Search also matches a file's description, which is often a list of everything near it. The name must say it,
+  // and say the part of it that is not shared with other places.
+  if (asked.length && (!hits || (distinct.length && !distinct.some(has)))) return null;
   let score = -(page.index ?? 0) * 0.15 + hits * 2 + (asked.length && hits === asked.length ? 3 : 0);
   if (free === 'cc0') score += 2;
   if (info.mime !== 'image/jpeg') score -= 3;
@@ -74,6 +77,19 @@ export function judge(page: Page, asked: string[]): (Found & { score: number }) 
 }
 
 const asked = new Map<string, Promise<Found[]>>();
+
+/** Wait for a job that others may share, giving up when this caller stops, without stopping the job. */
+export function until<T>(job: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return job;
+  if (signal.aborted) return Promise.reject(new DOMException('Stopped', 'AbortError'));
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(new DOMException('Stopped', 'AbortError'));
+    signal.addEventListener('abort', stop, { once: true });
+    job.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
+}
+/** Words a name can share with any number of other places. `Lake Como` must say Como. */
+const GENERIC = /^(mount|mt|mountains?|lake|loch|island|islands|beach|bay|river|city|park|tower|bridge|falls|national|great|old|new|north|northern|south|southern|east|west|lights|sea|ocean|temple|castle|palace|valley|desert|forest|coast)$/;
 const FILLER = new Set('the and for with from into onto pictures picture photos photo images image'.split(' '));
 
 /** Free photos of `query`, best first. Fails when Commons cannot be reached; finding nothing is an empty list. */
@@ -81,7 +97,7 @@ export function findPictures(query: string, signal?: AbortSignal): Promise<Found
   const text = query.replace(/[^\p{L}\p{N}\s'’-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
   if (!text) return Promise.resolve([]);
   const key = text.toLowerCase(), known = asked.get(key);
-  if (known) return known;
+  if (known) return until(known, signal);
   // Two searches at once: one among files marked CC0, where the free photos are, and one among everything,
   // for public-domain photos that only the licence check below can tell apart.
   const search = (extra: string) => {
@@ -90,7 +106,7 @@ export function findPictures(query: string, signal?: AbortSignal): Promise<Found
       generator: 'search', gsrnamespace: '6', gsrlimit: '50', gsrsearch: `${text} filetype:bitmap${extra}`,
       prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiextmetadatafilter: 'License|Artist', iiurlwidth: String(BIG),
     });
-    return fetch(`${API}?${params}`, { signal, credentials: 'omit' })
+    return fetch(`${API}?${params}`, { credentials: 'omit' })
       .then((res) => { if (!res.ok) throw new Error(`Commons answered ${res.status}`); return res.json() as Promise<{ query?: { pages?: Page[] } }>; })
       .then((data) => data.query?.pages ?? []);
   };
@@ -105,5 +121,5 @@ export function findPictures(query: string, signal?: AbortSignal): Promise<Found
   // A failure is not remembered, so the next try asks again.
   job.catch(() => asked.delete(key));
   if (asked.size > 60) asked.delete(asked.keys().next().value!);
-  return job;
+  return until(job, signal);
 }

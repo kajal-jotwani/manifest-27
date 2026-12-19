@@ -48,7 +48,7 @@ export async function share(board: Board, format: Extract<FormatId, 'story' | 'p
 export async function copyLink(board: Board): Promise<void> {
   try {
     const link = `${location.origin}/board#b=${await encode(board)}`, missing = leftBehind(board);
-    const left = missing ? ` ${missing === 1 ? 'One picture' : `${missing} pictures`} of your own stayed on this device and will not show.` : '';
+    const left = missing ? ` ${missing === 1 ? 'One picture' : `${missing} pictures`} added on this device (your own, or found on Wikimedia Commons) will not show.` : '';
     try {
       await navigator.clipboard.writeText(link);
       say(`Link copied. Anyone who opens it gets their own copy of this board.${left}`);

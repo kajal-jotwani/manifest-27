@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { judge } from '../src/ask/commons';
 import { libraryShows, match } from '../src/ask/match';
 import { boardFrom, clean } from '../src/ask/plan';
-import { captionOf, partsOf, pictureAsk, subjectOf, wishesIn } from '../src/ask/wishes';
+import { captionOf, partsOf, pictureAsk, subjectOf, subjectsOf, wishesIn } from '../src/ask/wishes';
 import { photoById } from '../src/data/photos';
 
 const EIGHT = `I want to travel to Japan to visit Mount Fuji.
@@ -103,6 +103,10 @@ describe('photos from Wikimedia Commons', () => {
     const photo = judge(page('Mount Fuji at sunset', 'cc0'), fuji)!.score;
     expect(judge(page('Hokusai print of Mount Fuji', 'pd'), fuji)!.score).toBeLessThan(photo - 5);
     expect(judge(page('Aircraft squadron passing Mount Fuji', 'pd'), fuji)!.score).toBeLessThan(photo - 5);
+    // A generic word shared with the name is not enough: `Mountain view` is not Mount Fuji, `Lake Garda` is not Lake Como.
+    expect(judge(page('Mountain view', 'cc0'), fuji)).toBeNull();
+    expect(judge(page('Lake Garda at dusk', 'cc0'), ['lake', 'como'])).toBeNull();
+    expect(judge(page('Mt Fuji from Hakone', 'cc0'), fuji)).not.toBeNull();
   });
   it('asks Commons twice at once, and shows each view once', async () => {
     const urls: string[] = [];
@@ -128,6 +132,20 @@ describe('photos from Wikimedia Commons', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('busy', { status: 429 })));
     await expect(findPictures('Machu Picchu')).rejects.toThrow('429');
   });
+  it('lets a second asker have a search the first one stopped waiting for', async () => {
+    const waiting: (() => void)[] = [], answer = () => waiting.forEach((go) => go());
+    vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => {
+      expect(init?.signal, 'the shared search has no asker’s signal').toBeUndefined();
+      return new Promise<Response>((resolve) => { waiting.push(() => resolve(new Response(JSON.stringify({ query: { pages: [page('Sydney Opera House', 'cc0')] } })))); });
+    }));
+    const { findPictures } = await import('../src/ask/commons');
+    const first = new AbortController(), early = findPictures('Sydney Opera House', first.signal);
+    first.abort();
+    await expect(early).rejects.toThrow();
+    const late = findPictures('sydney opera house', new AbortController().signal);
+    answer();
+    expect(await late).toHaveLength(1);
+  });
 });
 
 describe('a plan with pictures found elsewhere', () => {
@@ -142,5 +160,72 @@ describe('a plan with pictures found elsewhere', () => {
     expect(fuji).toBeDefined();
     expect(board.pieces.filter((p) => p.kind === 'photo')).toHaveLength(plan.photos.length + 1);
     expect(Object.keys(fuji!).sort()).not.toContain('found');
+  });
+});
+
+describe('wishes the first version misread', () => {
+  const finds = (text: string) => match(text).finds;
+  it('treats a place written on its own as a place', () => {
+    expect(finds('Bali, yoga, books')).toEqual(['Bali']);
+    expect(finds('Kyoto, Bali')).toEqual(['Kyoto', 'Bali']);
+    expect(finds('Go to Santorini and Mykonos')).toEqual(['Mykonos']); // the library already shows Santorini
+    expect(match('Bali').name).toBe('Bali');
+  });
+  it('gives a trip to anywhere travel photos', () => {
+    for (const text of ['I want to go to Bali', 'go to Thailand']) expect(match(text).photos, text).toContain('maldives');
+  });
+  it('never looks up people, languages, brands or everyday places', () => {
+    expect(finds('Visit Sarah in London. Meet Oprah. Take Jake to Paris.')).toEqual(['London']);
+    expect(finds('visit Mom in Chicago')).toEqual(['Chicago']);
+    for (const text of ['Visit Grandma', 'buy a house with my fiancé Tom', 'go to therapy', 'go to the dentist regularly', 'go to college', 'Learn French', 'Speak Italian', 'Get my PhD',
+      'farmers market on Saturdays', 'Get an internship at Google', 'start a YouTube channel', 'Have coffee with Sarah and Jess', 'learn to code in Python', 'less Netflix, more books']) {
+      expect(finds(text), text).toEqual([]);
+    }
+  });
+  it('does not fill the board with what someone wants less of', () => {
+    for (const text of ['give up coffee', 'cut back on coffee', 'drink less coffee']) {
+      expect(match(text).photos.filter((id) => / coffee /.test(` ${photoById(id)!.tags} `)), text).toEqual([]);
+    }
+    expect(match('I have been burnt out at work').photos).not.toContain('laptop');
+  });
+  it('matches whole words, not the start of longer ones', () => {
+    expect(match('Buy a car').photos).not.toContain('highrise');
+    expect(match('Drink more tea').photos).not.toContain('meeting');
+    expect(match('see a therapist').name).not.toBe('Passport year');
+  });
+  it('knows a city from a photo that happens to be tagged with it', () => {
+    expect(libraryShows('Berlin')).toBeUndefined();
+    expect(finds('visit Berlin')).toEqual(['Berlin']);
+  });
+  it('reads Title Case, new places, headings and Mt.', () => {
+    expect(subjectsOf('Walk The Great Wall Of China')).toContain('Great Wall');
+    expect(subjectOf('Travel More In 2027')).toBeNull();
+    expect(subjectOf('visit new zealand')).toBe('new zealand');
+    expect(match('My goals for 2027: get fit').words.map((w) => w.text)).toContain('get fit');
+    expect(partsOf('I want to visit mt. fuji this year')).toHaveLength(1);
+    expect(subjectOf('I am going to run a marathon')).toBeNull();
+  });
+  it('keeps a wish with no picture as a line of words', () => {
+    expect(match('Become a lawyer').words.map((w) => w.text)).toEqual(['Become a lawyer']);
+    expect(match('Me gustaría correr un maratón').words.map((w) => w.text)).toEqual(['Me gustaría correr un maratón']);
+  });
+  it('makes plans that clean() leaves alone', () => {
+    for (const text of ['climb mount fuji, see Mount Fuji at dawn', 'Visit kyoto. Visit Kyoto', 'dance', 'go to concerts and dance more']) {
+      const plan = match(text);
+      expect(clean(plan), text).toEqual(plan);
+    }
+  });
+  it('hears a picture request however it is put', () => {
+    for (const text of ['can you add mount fuji', 'Mount Fuji please', 'I want Mount Fuji on my board', 'Add Mount Fuji', 'Please add Mount Fuji', 'Show me Mount Fuji',
+      "I'd like a Mount Fuji photo", 'Mount Fuji picture please', "There's no Mount Fuji image. Can you get me one?", "I don't see Mount Fuji in the library. Can you add it?",
+      'find pictures of Mount Fuji for my board']) {
+      expect(pictureAsk(text)?.map((t) => t.toLowerCase()), text).toEqual(['mount fuji']);
+    }
+    expect(pictureAsk('add pictures of Bali, Tokyo and New York')).toEqual(['Bali', 'Tokyo', 'New York']);
+    expect(pictureAsk('add a cat photo and a dog photo')).toEqual(['cat', 'dog']);
+    expect(pictureAsk('add a pic of mt. fuji')).toEqual(['mt fuji']);
+    for (const text of ['add a photo of me', 'add a picture of something', 'more travel please', 'I want to get photos of the northern lights', 'I need to take a picture with Taylor Swift']) {
+      expect(pictureAsk(text), text).toBeNull();
+    }
   });
 });
