@@ -43,7 +43,7 @@ export const THEMES: Theme[] = [
   { id: 'joy', title: 'Main character', hears: 'happy happier happiness joy fun$ laugh play smile bright colour color glow yes main character', photos: 'flamingo balloons sunflower disco hibiscus skate pool citrus', cards: 'sayyes sun neon', says: ['more of this', 'loudly happy'], paper: '#f1d8da', layout: 'collage' },
 ];
 
-const STOP = new Set('a an and the to of for in on at my me i want wants more less no not stop finally get getting be being have with this that year 2027 really just start again would like going doing'.split(' '));
+const STOP = new Set('a an and the to of for in on at my me i want wants more less no not stop finally get getting be being have with this that year 2027 really just start again would like going doing over under three times once twice every week weekend weekends day days month first'.split(' '));
 
 /** `Less work` is not a wish for work, so what follows one of these is skipped until the thought ends. */
 const AWAY = new Set('less fewer no stop quit without never'.split(' '));
@@ -86,8 +86,15 @@ function wanted(sentence: string): string[] {
   return out;
 }
 
-export function themesIn(sentence: string): { theme: Theme; weight: number }[] {
+/** `learn golf`, `play tennis` and `try scuba` are wishes for golf, tennis and diving, not for school, music or fun in general. */
+const LEADS = /^(learn|learning|play|playing|try|trying)$/;
+function wishes(sentence: string): string[] {
   const words = wanted(sentence);
+  return words.filter((w, i) => !LEADS.test(w) || !words[i + 1] || !THEMES.some((t) => hears(t, words[i + 1]!) && !hears(t, w)));
+}
+
+export function themesIn(sentence: string): { theme: Theme; weight: number }[] {
+  const words = wishes(sentence);
   return THEMES.map((theme) => ({ theme, weight: new Set(words.filter((w) => hears(theme, w))).size }))
     .filter((t) => t.weight > 0)
     .sort((a, b) => b.weight - a.weight);
@@ -98,10 +105,14 @@ export function match(sentence: string): Plan {
   const library = new Map(PHOTOS.map((p) => [p.id, p])), picked: string[] = [];
   const take = (id: string | undefined) => { if (id && library.has(id) && !picked.includes(id)) picked.push(id); };
   // Only what someone wants more of picks pictures by name: `less phone` must not put phones on the board.
-  const words = wanted(sentence).filter((w) => w.length > 2 && !RELIEF.test(w));
+  const words = wishes(sentence).filter((w) => w.length > 2 && !RELIEF.test(w));
 
   // Photos that match the sentence's own words come first: "tulips" should put tulips on the board.
-  const named = (p: Photo) => words.filter((w) => stems(w).some((stem) => ` ${p.name} ${p.tags}`.includes(` ${stem}`))).length;
+  // The word itself may start a longer one (`surf` finds surfing); a cut-down stem must be a whole word (`laps` is not `laptop`).
+  const named = (p: Photo) => {
+    const text = ` ${p.name} ${p.tags} `;
+    return words.filter((w) => text.includes(` ${w}`) || stems(w).some((stem) => stem !== w && text.includes(` ${stem} `))).length;
+  };
   PHOTOS.map((p) => ({ p, hits: named(p) })).filter((x) => x.hits).sort((a, b) => b.hits - a.hits).slice(0, 6).forEach((x) => take(x.p.id));
 
   // Then deal from each theme in turn, so three wishes get three shares of the board.

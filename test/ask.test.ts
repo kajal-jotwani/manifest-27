@@ -51,6 +51,14 @@ describe('the built-in matcher', () => {
     const sporty = (s: string) => match(s).photos.filter((id) => photoById(id)!.kind === 'sport').length;
     for (const s of ['Run a marathon and get strong at the gym', 'Skydive and surf', 'Play tennis every week']) expect(sporty(s), s).toBeGreaterThanOrEqual(5);
     expect(match('Skydive this year').photos).toContain('skydive');
+    // `learn golf` is about golf: no books or graduation caps.
+    for (const s of ['Play tennis every weekend, learn golf and go skiing', 'Learn to scuba dive and surf']) {
+      expect(themesIn(s).map((t) => t.theme.id), s).not.toContain('study');
+      expect(match(s).photos.filter((id) => 'books library graduation guitar studio'.split(' ').includes(id)), s).toEqual([]);
+    }
+    expect(themesIn('Learn Spanish and pass my exams')[0]?.theme.id).toBe('study');
+    // A cut-down word must match a whole word: laps is not a laptop.
+    expect(match('Swim laps every morning').photos).not.toContain('laptop');
   });
   it('hears every wish in a sentence', () => {
     const heard = (s: string) => themesIn(s).map((t) => t.theme.id);
