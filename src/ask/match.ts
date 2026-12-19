@@ -60,6 +60,19 @@ const FILLER = 'sunrise takeaway lilies palms peak window croissant roses tulips
 const wordsOf = (text: string): string[] => text.toLowerCase().normalize('NFKD').replace(/[̀-ͯ’']/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 const hears = (theme: Theme, word: string): boolean => theme.hears.split(' ').some((h) => (h.endsWith('$') ? word === h.slice(0, -1) : h.length > 2 && word.startsWith(h)));
 
+/**
+ * `learn golf`, `learn to scuba dive` and `play tennis` are wishes for golf, diving and tennis, not for school or fun
+ * in general. Only the thing named straight after counts: `learn and travel` still wants to learn.
+ */
+const LEADS = /^(learn|learning|play|playing|try|trying)$/, SMALL = new Set(['to', 'the', 'a', 'an', 'how', 'some', 'my']);
+function leadsOn(words: string[], i: number): boolean {
+  if (!LEADS.test(words[i]!)) return false;
+  let j = i + 1;
+  while (SMALL.has(words[j] ?? '')) j++;
+  const object = words[j];
+  return !!object && !ONWARD.has(object) && THEMES.some((t) => hears(t, object) && !hears(t, words[i]!));
+}
+
 /** The words someone used for what they do want. */
 function wanted(sentence: string): string[] {
   const out: string[] = [];
@@ -77,7 +90,7 @@ function wanted(sentence: string): string[] {
       } else if (AWAY.has(word)) { away = true; near = true; }
       else if (word === 'and' || word === 'but' || (word === 'more' && last !== 'no')) { away = false; opening = true; }
       else if (away && near && LONELY.test(word)) { out.push('lonely'); kept = i; bare = false; near = false; }
-      else if (!STOP.has(word) && (!away || RELIEF.test(word) || LONELY.test(word))) { out.push(word); kept = i; bare = opening; }
+      else if (!STOP.has(word) && (!away || RELIEF.test(word) || LONELY.test(word)) && !leadsOn(words, i)) { out.push(word); kept = i; bare = opening; }
       // `Stop being afraid of being alone` is not loneliness: something else came between.
       if (near && !AWAY.has(word) && !LINK.has(word)) near = false;
       if (!STOP.has(word) && !AWAY.has(word)) opening = false;
@@ -86,15 +99,8 @@ function wanted(sentence: string): string[] {
   return out;
 }
 
-/** `learn golf`, `play tennis` and `try scuba` are wishes for golf, tennis and diving, not for school, music or fun in general. */
-const LEADS = /^(learn|learning|play|playing|try|trying)$/;
-function wishes(sentence: string): string[] {
-  const words = wanted(sentence);
-  return words.filter((w, i) => !LEADS.test(w) || !words[i + 1] || !THEMES.some((t) => hears(t, words[i + 1]!) && !hears(t, w)));
-}
-
 export function themesIn(sentence: string): { theme: Theme; weight: number }[] {
-  const words = wishes(sentence);
+  const words = wanted(sentence);
   return THEMES.map((theme) => ({ theme, weight: new Set(words.filter((w) => hears(theme, w))).size }))
     .filter((t) => t.weight > 0)
     .sort((a, b) => b.weight - a.weight);
@@ -105,7 +111,7 @@ export function match(sentence: string): Plan {
   const library = new Map(PHOTOS.map((p) => [p.id, p])), picked: string[] = [];
   const take = (id: string | undefined) => { if (id && library.has(id) && !picked.includes(id)) picked.push(id); };
   // Only what someone wants more of picks pictures by name: `less phone` must not put phones on the board.
-  const words = wishes(sentence).filter((w) => w.length > 2 && !RELIEF.test(w));
+  const words = wanted(sentence).filter((w) => w.length > 2 && !RELIEF.test(w));
 
   // Photos that match the sentence's own words come first: "tulips" should put tulips on the board.
   // The word itself may start a longer one (`surf` finds surfing); a cut-down stem must be a whole word (`laps` is not `laptop`).
