@@ -1,7 +1,8 @@
 import { PHOTOS, type Photo } from '../data/photos';
 import { hash, rng } from '../engine/math';
 import type { LayoutId, Lettering } from '../engine/types';
-import { LIMITS, type Plan } from './plan';
+import { LIMITS, tidy, type Plan } from './plan';
+import { wishesIn } from './wishes';
 
 /**
  * The built-in matcher. It reads a sentence for what someone wants more of, picks real photos for
@@ -107,37 +108,65 @@ export function themesIn(sentence: string): { theme: Theme; weight: number }[] {
     .sort((a, b) => b.weight - a.weight);
 }
 
+/** A photo whose name or tags hold the words someone used, by how many of them. The id counts: `maldives` is one. */
+function named(p: Photo, words: string[]): number {
+  // The word itself may start a longer one (`surf` finds surfing); a cut-down stem must be a whole word (`laps` is not `laptop`).
+  const text = ` ${p.id} ${p.name} ${p.tags} `;
+  return words.filter((w) => text.includes(` ${w}`) || stems(w).some((stem) => stem !== w && text.includes(` ${stem} `))).length;
+}
+
+/** The library photo that shows a named thing, if there is one: `Maldives`, `Eiffel Tower`, `Paris`. */
+export function libraryShows(subject: string): Photo | undefined {
+  const words = wordsOf(subject).filter((w) => w.length > 2 && !STOP.has(w));
+  return words.length ? PHOTOS.find((p) => named(p, words) === words.length) : undefined;
+}
+
+/** The photos for one wish, best first: those it names, then its themes' photos taken in turn. */
+function handFor(text: string, subject: string | null): string[] {
+  // Only what someone wants more of picks pictures by name: `less phone` must not put phones on the board.
+  const words = wanted(text).filter((w) => w.length > 2 && !RELIEF.test(w));
+  const own = subject ? libraryShows(subject)?.id : undefined;
+  const byName = PHOTOS.map((p) => ({ id: p.id, hits: named(p, words) })).filter((x) => x.hits).sort((a, b) => b.hits - a.hits).slice(0, 6).map((x) => x.id);
+  const decks = themesIn(text).slice(0, 3).map(({ theme }) => theme.photos.split(' ')), dealt: string[] = [];
+  for (let round = 0; decks.some((d) => d.length > round); round++) for (const deck of decks) if (deck[round]) dealt.push(deck[round]!);
+  return [...new Set([...(own ? [own] : []), ...byName, ...dealt])];
+}
+
 export function match(sentence: string): Plan {
   const found = themesIn(sentence), main = found[0]?.theme, random = rng(hash(wordsOf(sentence).join(' ')));
   const library = new Map(PHOTOS.map((p) => [p.id, p])), picked: string[] = [];
   const take = (id: string | undefined) => { if (id && library.has(id) && !picked.includes(id)) picked.push(id); };
-  // Only what someone wants more of picks pictures by name: `less phone` must not put phones on the board.
-  const words = wanted(sentence).filter((w) => w.length > 2 && !RELIEF.test(w));
 
-  // Photos that match the sentence's own words come first: "tulips" should put tulips on the board.
-  // The word itself may start a longer one (`surf` finds surfing); a cut-down stem must be a whole word (`laps` is not `laptop`).
-  const named = (p: Photo) => {
-    const text = ` ${p.name} ${p.tags} `;
-    return words.filter((w) => text.includes(` ${w}`) || stems(w).some((stem) => stem !== w && text.includes(` ${stem} `))).length;
-  };
-  PHOTOS.map((p) => ({ p, hits: named(p) })).filter((x) => x.hits).sort((a, b) => b.hits - a.hits).slice(0, 6).forEach((x) => take(x.p.id));
-
-  // Then deal from each theme in turn, so three wishes get three shares of the board.
-  const hands = found.slice(0, 5).map(({ theme }) => theme.photos.split(' '));
-  for (let round = 0; picked.length < 18 && hands.some((h) => h.length > round); round++) for (const hand of hands) if (picked.length < 18) take(hand[round]);
-  for (const id of FILLER) if (picked.length < (hands.length ? 15 : 18)) take(id);
+  // Each wish is dealt its own pictures in turn, so eight wishes get eight shares of the board.
+  const wishes = wishesIn(sentence).map((w) => ({ ...w, hand: handFor(w.text, w.subject) }));
+  const finds = [...new Set(wishes.flatMap((w) => (w.subject && !libraryShows(w.subject) ? [w.subject] : [])))].slice(0, LIMITS.finds);
+  const most = 18 - finds.length, hands = wishes.map((w) => w.hand).filter((h) => h.length);
+  for (let round = 0; picked.length < most && hands.some((h) => h.length > round); round++) for (const hand of hands) if (picked.length < most) take(hand[round]);
+  for (const id of FILLER) if (picked.length < (hands.length || finds.length ? 15 - finds.length : 18)) take(id);
   for (const p of PHOTOS) if (picked.length < LIMITS.photos[0]) take(p.id);
 
+  // The wishes go on the board in the person's own words. Wishes that only repeat a theme make room for the rest.
+  const heard = wishes.filter((w) => w.hand.length || w.subject), shown: typeof heard = [], themesShown = new Set<string>();
+  for (const w of heard) {
+    const theme = themesIn(w.text)[0]?.theme.id ?? w.text;
+    if (w.subject || !themesShown.has(theme)) { shown.push(w); themesShown.add(theme); }
+  }
+  for (const w of heard) if (!shown.includes(w)) shown.push(w);
+  const lines = shown.slice(0, 5).sort((a, b) => heard.indexOf(a) - heard.indexOf(b)).map((w) => tidy(w.caption, LIMITS.wordLength)).filter(Boolean);
+  // One wish on its own also gets a line from its theme, like a friend's note beside it.
+  if (lines.length === 1 && main) lines.push(main.says[Math.floor(random() * main.says.length)]!);
+
   const themes = found.slice(0, 3).map((f) => f.theme), cards = [...new Set(themes.flatMap((t) => t.cards.split(' ').slice(0, 2)))].slice(0, 2);
-  const styles: Lettering[] = ['serif', 'hand', 'label', 'typed', 'italic'], first = Math.floor(random() * styles.length);
-  const said = themes.slice(0, 2).map((t, i) => ({ text: t.says[Math.floor(random() * t.says.length)]!, style: styles[(first + i * 2) % styles.length]! }));
+  const styles: Lettering[] = ['serif', 'italic', 'label', 'typed'], first = Math.floor(random() * styles.length);
+  const words = lines.length ? lines.map((text, i) => ({ text, style: styles[(first + i) % styles.length]! })) : [{ text: 'this is my year', style: 'serif' as Lettering }];
   return {
-    name: main?.title ?? 'My 2027',
+    name: main?.title ?? (finds[0] ? tidy(finds[0], LIMITS.name) : 'My 2027'),
     layout: main?.layout ?? 'grid',
     paper: main?.paper ?? '#f4efe9',
     photos: mix(picked, random),
-    cards: [...cards, 'year'].slice(0, 3),
-    words: said.map((w) => (w.style === 'hand' ? { ...w, style: 'italic' as const } : w)).slice(0, 2).concat(themes.length ? [] : [{ text: 'this is my year', style: 'serif' }]),
+    cards: [...cards, 'year'].slice(0, Math.max(1, Math.min(3, 6 - words.length))),
+    words,
+    finds,
   };
 }
 

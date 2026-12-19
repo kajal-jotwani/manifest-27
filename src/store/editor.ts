@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 import { ask, type Answer } from '../ask/client';
-import { match } from '../ask/match';
-import { boardFrom, type Plan } from '../ask/plan';
+import { findPictures, type Found } from '../ask/commons';
+import { libraryShows, match } from '../ask/match';
+import { boardFrom, type Extra, type Plan } from '../ask/plan';
+import { pictureAsk } from '../ask/wishes';
 import { fromTemplate, type Template } from '../data/templates';
-import { resize } from '../engine/ops';
+import { addPhoto, replacePhoto, resize } from '../engine/ops';
 import { isPhoto, type Board, type FormatId, type SheetId } from '../engine/types';
-import { isUnstored } from '../paint/images';
+import { addFromWeb, isUnstored, type Credit } from '../paint/images';
 import { measure } from '../paint/lettering';
 import { go } from '../router';
 import { fetchBoard, keep, lastBoard, refreshShelf, sweep } from './shelf';
@@ -24,13 +26,16 @@ interface EditorState {
   future: Board[];
   saving: 'saved' | 'saving' | 'off';
   asking: boolean;
-  lastAnswer: Answer['by'] | null;
+  /** What asking is busy with, when it is more than planning: `Finding Mount Fuji on Wikimedia Commons…` */
+  progress: string | null;
+  /** Who made the last board, or `picture` when the last question only added pictures. */
+  lastAnswer: Answer['by'] | 'picture' | null;
   sentence: string;
   notice: Notice | null;
 }
 
 const HISTORY = 100;
-const clean = { draft: null, selected: null, past: [], future: [], asking: false, lastAnswer: null } satisfies Partial<EditorState>;
+const clean = { draft: null, selected: null, past: [], future: [], asking: false, progress: null, lastAnswer: null } satisfies Partial<EditorState>;
 
 export const useEditor = create<EditorState>(() => ({ board: null, ...clean, saving: 'saved', sentence: '', notice: null }));
 const { getState: now, setState: set } = useEditor;
@@ -161,7 +166,87 @@ export function swapBoard(make: (size: Size) => Board): void {
 }
 export const loadTemplate = (t: Template): void => swapBoard((size) => fromTemplate(t, size));
 
-export const planned = (plan: Plan, size: Size): Board => boardFrom(plan, size, measure);
+export const planned = (plan: Plan, size: Size, extra: Extra[] = []): Board => boardFrom(plan, size, measure, extra);
+
+const credit = (f: Found): Credit => ({ page: f.page, title: f.title, licence: f.licence, by: f.by });
+const listed = (things: string[]): string => (things.length > 1 ? `${things.slice(0, -1).join(', ')} and ${things.at(-1)}` : things[0] ?? '');
+
+interface Fetched extends Extra {
+  thing: string;
+  /** Every photo found for the thing, and which one is on the board, so another can take its place. */
+  found: Found[];
+  at: number;
+}
+
+/** Keep the first of `found`, from `from` on, that downloads. Commons sometimes fails one file and not the next. */
+async function keepOne(thing: string, found: Found[], from: number, signal: AbortSignal): Promise<Fetched | null> {
+  for (let at = from; at < Math.min(found.length, from + 3); at++) {
+    try {
+      const kept = await addFromWeb(found[at]!.url, credit(found[at]!), signal);
+      return { thing, src: kept.src, a: kept.a, found, at };
+    } catch (error) {
+      if (signal.aborted) throw error;
+    }
+  }
+  return null;
+}
+
+/**
+ * A free photo of each thing, from the library when it has one, otherwise from Wikimedia Commons and then kept
+ * on this device. Gives up on what takes too long, so a slow answer never holds the board back for long.
+ */
+async function gather(things: string[], signal: AbortSignal, wait = 9000): Promise<Fetched[]> {
+  const late = new AbortController(), timer = setTimeout(() => late.abort(), wait), quit = () => late.abort();
+  signal.addEventListener('abort', quit, { once: true });
+  try {
+    const all = await Promise.all(things.map(async (thing): Promise<Fetched | null> => {
+      const own = libraryShows(thing);
+      if (own) return { thing, src: own.id, a: own.a, found: [], at: 0 };
+      try { return await keepOne(thing, await findPictures(thing, late.signal), 0, late.signal); } catch { return null; }
+    }));
+    if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
+    return all.filter((f): f is Fetched => !!f);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', quit);
+  }
+}
+
+/** `Add a photo of Mount Fuji`: the picture joins the board that is open, and nothing else changes. */
+async function addPictures(boardId: string, things: string[], signal: AbortSignal): Promise<void> {
+  const got = await gather(things, signal, 15_000);
+  const open = now().board;
+  if (signal.aborted || open?.id !== boardId) return;
+  const missing = things.filter((t) => !got.some((g) => g.thing === t)), placed: { piece: string; fetched: Fetched }[] = [];
+  let next = open;
+  for (const fetched of got) {
+    const made = addPhoto(next, fetched);
+    next = made.board;
+    placed.push({ piece: made.id, fetched });
+  }
+  if (placed.length) commit(next, { select: placed.at(-1)!.piece });
+  set({ lastAnswer: placed.length ? 'picture' : null });
+  const fromCommons = placed.filter((p) => p.fetched.found.length);
+  const said = placed.length ? `Added ${listed(placed.map((p) => p.fetched.thing))}${fromCommons.length ? ', free to use, from Wikimedia Commons' : ' from the library'}.` : '';
+  const sorry = missing.length ? `No free photo of ${listed(missing.map((m) => `“${m}”`))} turned up. Try other words, or add your own picture.` : '';
+  // One picture from Commons can be swapped for the next one found, as often as there are more.
+  const only = fromCommons.length === 1 && placed.length === 1 ? fromCommons[0]! : null;
+  say([said, sorry].filter(Boolean).join(' '), only && only.fetched.found.length > 1 ? { name: 'Show another', run: () => void another(boardId, only.piece, only.fetched) } : undefined);
+}
+
+async function another(boardId: string, piece: string, shown: Fetched): Promise<void> {
+  const stop = new AbortController();
+  set({ progress: `Finding another photo of ${shown.thing}…` });
+  try {
+    const found = shown.found, next = await keepOne(shown.thing, found, (shown.at + 1) % found.length, stop.signal);
+    const open = now().board;
+    if (!next || open?.id !== boardId || !open.pieces.some((p) => p.id === piece)) return say(next ? 'That picture is no longer on the board.' : 'No other photo could be fetched just now.');
+    commit(replacePhoto(open, piece, next), { select: piece });
+    say(`Here is another photo of ${shown.thing}.`, found.length > 2 ? { name: 'Show another', run: () => void another(boardId, piece, next) } : undefined);
+  } finally {
+    set({ progress: null });
+  }
+}
 
 /** From the home page: open the built-in matcher's board at once, then let Claude's take its place. */
 export function startFromSentence(sentence: string, size: Size = { format: 'pin', sheet: 'a4' }): void {
@@ -176,23 +261,33 @@ export async function askFor(sentence: string, matched = false): Promise<void> {
   asked?.abort();
   askedOn = board;
   const mine = (asked = new AbortController());
-  set({ asking: true, selected: null, draft: null, sentence, lastAnswer: null });
+  // On the home page there is no board yet to add a picture to, so everything there makes a board.
+  const things = matched ? null : pictureAsk(sentence);
+  set({ asking: true, selected: null, draft: null, sentence, lastAnswer: null, progress: things ? `Looking for ${listed(things)}…` : null });
   try {
+    if (things) return await addPictures(board.id, things, mine.signal);
     const { plan, by } = await ask(sentence, mine.signal);
+    if (mine.signal.aborted || now().board?.id !== board.id) return;
+    let extra: Fetched[] = [];
+    if (plan.finds.length) {
+      set({ progress: `Finding ${listed(plan.finds)} on Wikimedia Commons…` });
+      extra = await gather(plan.finds, mine.signal);
+    }
     const open = now().board;
     if (mine.signal.aborted || open?.id !== board.id) return;
-    const use = () => { if (now().board?.id === board.id) { swapBoard((size) => planned(plan, size)); set({ lastAnswer: by }); } };
-    if (by === 'matcher' && matched) set({ lastAnswer: by });
+    const use = () => { if (now().board?.id === board.id) { swapBoard((size) => planned(plan, size, extra)); set({ lastAnswer: by }); } };
+    // The home page already shows the matcher's board. Only pictures found since are worth swapping it for.
+    if (by === 'matcher' && matched && !extra.length) set({ lastAnswer: by });
     else if (open === askedOn && !now().draft) use();
     // Someone carried on while it was thinking. Their work is not replaced without asking.
     else say('Your new board is ready.', { name: 'Use it', run: () => { hush(); use(); } });
   } catch {
     // Stopped on purpose: whatever was on the board stays.
   } finally {
-    if (asked === mine) set({ asking: false });
+    if (asked === mine) set({ asking: false, progress: null });
   }
 }
-export const stopAsking = (): void => { asked?.abort(); set({ asking: false }); };
+export const stopAsking = (): void => { asked?.abort(); set({ asking: false, progress: null }); };
 export const setSentence = (sentence: string): void => set({ sentence });
 
 export function changeSize(next: Partial<Size>): void {

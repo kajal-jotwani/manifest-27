@@ -17,14 +17,16 @@ export interface Plan {
   photos: string[];
   cards: string[];
   words: { text: string; style: Lettering }[];
+  /** Things the library has no photo of, such as `Mount Fuji`, to look up on Wikimedia Commons. */
+  finds: string[];
 }
 
-export const LIMITS = { sentence: 400, photos: [9, 24], cards: 4, words: 3, wordLength: 48, name: 40 } as const;
+export const LIMITS = { sentence: 1200, photos: [9, 24], cards: 4, words: 6, wordLength: 48, name: 40, finds: 3, find: 40 } as const;
 const LAYOUTS: LayoutId[] = ['grid', 'journal', 'collage', 'polaroid'];
 const LETTERINGS: Lettering[] = ['serif', 'italic', 'label', 'typed', 'hand', 'cutout'];
 
 const texts = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-function tidy(v: unknown, length: number): string {
+export function tidy(v: unknown, length: number): string {
   if (typeof v !== 'string') return '';
   const text = v.replace(/[\u0000-\u001f\u007f<>]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (text.length <= length) return text;
@@ -48,16 +50,25 @@ export function clean(raw: unknown): Plan | null {
     layout: LAYOUTS.includes(v.layout as LayoutId) ? (v.layout as LayoutId) : 'grid',
     paper: PAPERS.some(([hex]) => hex === v.paper) ? (v.paper as string) : '#f4efe9',
     photos,
-    cards: [...new Set(texts(v.cards))].filter(hasCard).slice(0, LIMITS.cards),
+    // Every word and card has its own spot on the board, so cards give way to words.
+    cards: [...new Set(texts(v.cards))].filter(hasCard).slice(0, Math.min(LIMITS.cards, SPOTS.length - Math.min(words.length, LIMITS.words))),
     words: words.slice(0, LIMITS.words),
+    finds: texts(v.finds).map((f) => tidy(f, LIMITS.find)).filter((f, i, all) => f && all.findIndex((g) => g.toLowerCase() === f.toLowerCase()) === i).slice(0, LIMITS.finds),
   };
 }
 
 /** Good places for words and cards on the draft board, in the order they are used. */
-const SPOTS: [x: number, y: number, w: number][] = [[31, 34, 22], [69, 74, 22], [82, 24, 15], [15, 76, 16], [52, 52, 17], [88, 56, 13], [40, 88, 20]];
+const SPOTS: [x: number, y: number, w: number][] = [[31, 34, 22], [69, 74, 22], [82, 24, 15], [15, 76, 16], [52, 52, 17], [88, 56, 13], [40, 88, 20], [62, 12, 18]];
 const WIDE = new Set(['yes', 'wait', 'goal', 'sayyes']), TALL = new Set(['her', 'list', 'receipt']);
 
-export function boardFrom(plan: Plan, size: { format: FormatId; sheet: SheetId }, lay: (text: string, style: Lettering) => { w: number; h: number }): Board {
+/** A picture found for the plan, already kept on this device. */
+export interface Extra { src: string; a: number }
+
+/**
+ * `extra` holds the pictures found on Wikimedia Commons. They are what was asked for by name, so they
+ * go where they are seen first, spread out rather than side by side.
+ */
+export function boardFrom(plan: Plan, size: { format: FormatId; sheet: SheetId }, lay: (text: string, style: Lettering) => { w: number; h: number }, extra: Extra[] = []): Board {
   const words: TopPiece[] = plan.words.map(({ text, style }, i) => {
     const [x, y, share] = SPOTS[i]!, m = lay(text, style), w = Math.min(share * 10 * 1.1, m.w * 46);
     return { kind: 'text', id: `word-${i}`, text, style, x: x * 10, y: (y / 100) * DRAFT_HEIGHT, w, h: (w * m.h) / m.w, r: 0 };
@@ -67,5 +78,7 @@ export function boardFrom(plan: Plan, size: { format: FormatId; sheet: SheetId }
     return [card, x, y, WIDE.has(card) ? 27 : TALL.has(card) ? 11 : w];
   });
   const tops = [...words, ...topsFrom(spots)].filter((p) => p.w < UNIT);
-  return compose({ name: plan.name, layout: plan.layout, paper: plan.paper, seed: (hash(plan.photos.join()) % 9973) + 1, photos: photosFrom(plan.photos), tops }, size);
+  const photos = photosFrom(plan.photos);
+  extra.forEach((p, i) => photos.splice(Math.min(photos.length, i * 4 + 1), 0, { src: p.src, a: p.a }));
+  return compose({ name: plan.name, layout: plan.layout, paper: plan.paper, seed: (hash(plan.photos.join()) % 9973) + 1, photos: photos.slice(0, LIMITS.photos[1]), tops }, size);
 }

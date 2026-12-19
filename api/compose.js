@@ -1,4 +1,5 @@
 // POST /api/compose  { "sentence": "Travel alone, get stronger" }  ->  { "plan": { ... } }
+// The sentence may also be a list of wishes, one per line.
 //
 // Plain JavaScript on purpose: the function runs as it is written here, with no build step.
 // Without ANTHROPIC_API_KEY it answers 503, and the browser uses its built-in matcher instead.
@@ -7,7 +8,7 @@ import { PHOTOS } from './_lib/catalogue.js';
 import { schema, system } from './_lib/prompt.js';
 
 const MODEL = 'claude-opus-5-5';
-const LONGEST = 400;
+const LONGEST = 1200;
 const PER_MINUTE = 6;
 
 /** Best effort only: each server instance counts for itself. A spend limit in the Claude Console is the real guard. */
@@ -43,7 +44,8 @@ function onlyThePlan(raw) {
     name: short(raw?.name, 60), layout: short(raw?.layout, 12), paper: short(raw?.paper, 7),
     photos: list(raw?.photos).filter((id) => KNOWN.has(id)).slice(0, 24),
     cards: list(raw?.cards).slice(0, 4).map((id) => short(id, 12)),
-    words: list(raw?.words).slice(0, 3).map((w) => ({ text: short(w?.text, 80), style: short(w?.style, 12) })),
+    words: list(raw?.words).slice(0, 6).map((w) => ({ text: short(w?.text, 80), style: short(w?.style, 12) })),
+    finds: list(raw?.finds).slice(0, 3).map((f) => short(f, 60)),
   };
 }
 

@@ -4,7 +4,7 @@ import { clamp, newId } from '../../engine/math';
 import { keepInside } from '../../engine/settle';
 import { isPhoto, UNIT, type Board, type Lettering, type Piece, type Place, type TopPiece } from '../../engine/types';
 import { cardById } from '../../paint/cards';
-import { addUpload } from '../../paint/images';
+import { addUpload, creditOf } from '../../paint/images';
 import { measure } from '../../paint/lettering';
 import { TAPE_ASPECT, TAPES } from '../../paint/tapes';
 import { photoById } from '../../data/photos';
@@ -25,7 +25,7 @@ export function toBoard(board: Board, clientX: number, clientY: number): { x: nu
 export type Item = { kind: 'photo'; src: string; a: number } | { kind: 'card'; card: string } | { kind: 'tape'; tape: string } | { kind: 'text'; text: string; style: Lettering };
 
 export function nameOf(p: Item | Piece): string {
-  if (p.kind === 'photo') return photoById(p.src)?.name ?? 'your picture';
+  if (p.kind === 'photo') return photoById(p.src)?.name ?? creditOf(p.src)?.title ?? 'your picture';
   if (p.kind === 'card') return cardById(p.card).name;
   if (p.kind === 'tape') return TAPES.find((t) => t.id === p.tape)?.name ?? 'tape';
   return p.text.replace(/\s+/g, ' ').slice(0, 40);

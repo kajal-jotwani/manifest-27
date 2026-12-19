@@ -28,6 +28,8 @@
 .wall-item { position: relative; break-inside: avoid; padding-bottom: 6px; }
 .wall-remove { position: absolute; right: 4px; top: 4px; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #fff; }
 .tile { display: block; width: 100%; padding: 0; border: 0; border-radius: 4px; background: none; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: transform .16s ease; img { display: block; width: 100%; border-radius: 4px; object-fit: cover; } &:hover { transform: translateY(-2px) rotate(-1.2deg); } &:focus-visible { outline-offset: 2px; } }
+.tile-web { cursor: pointer; &:disabled { cursor: progress; opacity: .55; transform: none; } &[aria-busy='true'] { opacity: 1; outline: 2px solid var(--ink, currentColor); outline-offset: 2px; } }
+.commons { margin-top: 18px; }
 .letterings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
 .lettering { min-height: 50px; padding: 0 4px; border: 1.5px solid #cfc6b8; border-radius: 10px; background: #fff; font-size: 16px; line-height: 1.1; &:hover { border-color: var(--ink); } &[aria-pressed='true'] { border-color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); } }
 .lettering-serif { font-family: var(--serif); font-weight: 800; }

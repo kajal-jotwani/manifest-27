@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SAMPLES } from '../../ask/client';
+import { findPictures, type Found } from '../../ask/commons';
 import { LIMITS } from '../../ask/plan';
 import { PAPERS, PATTERNS } from '../../data/papers';
 import { KINDS, searchPhotos, type PhotoKind } from '../../data/photos';
@@ -7,7 +8,7 @@ import { fromTemplate, LAYOUT_NAMES, TEMPLATES } from '../../data/templates';
 import { blank, setGaps } from '../../engine/ops';
 import type { Board, Lettering } from '../../engine/types';
 import { CARDS } from '../../paint/cards';
-import { forgetUploads, libraryUrl, listUploads, type Upload } from '../../paint/images';
+import { addFromWeb, forgetUploads, libraryUrl, listUploads, type Upload } from '../../paint/images';
 import type { Ctx } from '../../paint/ink';
 import { measure, paintText, STYLES } from '../../paint/lettering';
 import { paintTape, TAPE_ASPECT, TAPES } from '../../paint/tapes';
@@ -48,12 +49,63 @@ function Yours() {
       <div className="wall">
         {uploads.map((u, i) => (
           <div key={u.src} className="wall-item">
-            <button type="button" className="tile" aria-label={`Add your picture ${i + 1}`} {...trayProps({ kind: 'photo', src: u.src, a: u.a })}><img src={u.url} alt="" draggable={false} style={{ aspectRatio: 1 / u.a }} /></button>
-            {tidying && <button type="button" className="wall-remove" aria-label={`Remove your picture ${i + 1} from this device`} onClick={() => void forget(u)}><Icon name="close" size={16} /></button>}
+            <button type="button" className="tile" aria-label={u.from ? `Add ${u.from.title}, from Wikimedia Commons` : `Add your picture ${i + 1}`} title={u.from ? `${u.from.title}. Wikimedia Commons, ${u.from.licence === 'cc0' ? 'CC0' : 'public domain'}` : undefined} {...trayProps({ kind: 'photo', src: u.src, a: u.a })}><img src={u.url} alt="" draggable={false} style={{ aspectRatio: 1 / u.a }} /></button>
+            {tidying && <button type="button" className="wall-remove" aria-label={u.from ? `Remove ${u.from.title} from this device` : `Remove your picture ${i + 1} from this device`} onClick={() => void forget(u)}><Icon name="close" size={16} /></button>}
           </div>
         ))}
       </div>
     </>
+  );
+}
+
+const settle = <T,>(value: T, wait: number): T => {
+  const [held, setHeld] = useState(value);
+  useEffect(() => { const t = setTimeout(() => setHeld(value), wait); return () => clearTimeout(t); }, [value, wait]);
+  return held;
+};
+
+/** What the library lacks, from Wikimedia Commons: free photos only, found as the person types. */
+function FromCommons({ text }: { text: string }) {
+  const query = settle(text.trim(), 650), [result, setResult] = useState<{ query: string; found: Found[] | null; failed?: boolean }>({ query: '', found: null }), [taking, setTaking] = useState('');
+  useEffect(() => {
+    if (query.length < 3) return;
+    const stop = new AbortController();
+    setResult({ query, found: null });
+    findPictures(query, stop.signal).then((found) => setResult({ query, found }), () => { if (!stop.signal.aborted) setResult({ query, found: [], failed: true }); });
+    return () => stop.abort();
+  }, [query]);
+  if (text.trim().length < 3) return null;
+  const take = async (f: Found) => {
+    setTaking(f.page);
+    try {
+      const kept = await addFromWeb(f.url, { page: f.page, title: f.title, licence: f.licence, by: f.by });
+      add({ kind: 'photo', src: kept.src, a: kept.a });
+    } catch {
+      say('That picture could not be fetched. Try another one.');
+    } finally {
+      setTaking('');
+    }
+  };
+  const found = result.query === query ? result.found : null;
+  return (
+    <section className="commons" aria-label="From Wikimedia Commons">
+      <h3>From Wikimedia Commons</h3>
+      <p className="hint">Free photos, CC0 or public domain, so no credit is needed. Tap one to add it.</p>
+      {!found ? <p role="status" className="hint">Looking for “{text.trim()}”…</p>
+        : result.failed ? <p role="status" className="hint">Wikimedia Commons can’t be reached right now. Try again in a moment.</p>
+        : !found.length ? <p role="status" className="hint">No free photos of “{query}” there. Try fewer or other words.</p>
+        : (
+          <div className="wall">
+            {found.slice(0, 12).map((f) => (
+              <div key={f.page} className="wall-item">
+                <button type="button" className="tile tile-web" aria-label={`Add ${f.title}, from Wikimedia Commons`} title={f.title} aria-busy={taking === f.page} disabled={!!taking} onClick={() => void take(f)}>
+                  <img src={f.thumb} alt="" loading="lazy" draggable={false} referrerPolicy="no-referrer" style={{ aspectRatio: 1 / f.a }} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+    </section>
   );
 }
 
@@ -84,7 +136,8 @@ function Pictures() {
           </div>
         ))}
       </div>
-      {!found.length && <p role="status">Nothing matches that yet. Try “coffee” or “mountains”.</p>}
+      {!found.length && <p role="status">{text.trim().length >= 3 ? 'Nothing in the library matches that, so here is what Wikimedia Commons has.' : 'Nothing matches that yet. Try “coffee” or “mountains”.'}</p>}
+      <FromCommons text={text} />
     </>
   );
 }
@@ -168,21 +221,21 @@ function Templates() {
 }
 
 function Ask() {
-  const sentence = useEditor((s) => s.sentence), asking = useEditor((s) => s.asking), by = useEditor((s) => s.lastAnswer), box = useRef<HTMLTextAreaElement>(null);
+  const sentence = useEditor((s) => s.sentence), asking = useEditor((s) => s.asking), progress = useEditor((s) => s.progress), by = useEditor((s) => s.lastAnswer), box = useRef<HTMLTextAreaElement>(null);
   return (
     <>
       <h2>Ask AI</h2>
-      <p>Say how you want the year to feel. It builds a whole board, and you can still move every piece.</p>
+      <p>Say how you want the year to feel, or list your wishes, one per line. It builds a whole board, and you can still move every piece. Missing a picture? Ask for it: “add a photo of Mount Fuji”.</p>
       <form onSubmit={(e) => { e.preventDefault(); if (sentence.trim()) void askFor(sentence); else box.current?.focus(); }}>
         <label htmlFor="own-year" className="tray-label">What do you want 2027 to look like?</label>
-        <textarea ref={box} id="own-year" className="field" rows={4} maxLength={LIMITS.sentence} value={sentence} onChange={(e) => setSentence(e.target.value)}
+        <textarea ref={box} id="own-year" className="field" rows={6} maxLength={LIMITS.sentence} placeholder={'Visit Mount Fuji\nStart swimming\nCoffee with my friends'} value={sentence} onChange={(e) => setSentence(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />
-        <button type="submit" className="solid wide" disabled={asking}>{asking ? 'Making your board…' : 'Make my board'}</button>
+        <button type="submit" className="solid wide" disabled={asking}>{asking ? 'Working on it…' : 'Make my board'}</button>
       </form>
-      <p className="hint" role="status">{by === 'claude' ? 'Claude planned this board from your sentence. Undo brings back the one before.' : by === 'matcher' ? 'This one was put together in your browser, by matching your words to the library.' : 'This replaces what’s on your board. Undo brings it back.'}</p>
+      <p className="hint" role="status">{asking && progress ? progress : by === 'claude' ? 'Claude planned this board from your words. Undo brings back the one before.' : by === 'matcher' ? 'This one was put together in your browser, by matching your words to the library.' : by === 'picture' ? 'Added to your board. Undo takes it off again.' : 'A new board replaces what’s on yours, and Undo brings it back. Asking for a picture only adds it.'}</p>
       <h3>Or borrow one of these</h3>
       <div className="samples">{SAMPLES.map((s) => <button key={s} type="button" className="text-button" disabled={asking} onClick={() => { setSentence(s); void askFor(s); }}>{s}</button>)}</div>
-      <p className="hint">Your sentence goes to Claude to plan the board. Your pictures and boards are never sent.</p>
+      <p className="hint">Your words go to Claude to plan the board, and what the library lacks is looked up on Wikimedia Commons. Your own pictures and boards are never sent.</p>
     </>
   );
 }
