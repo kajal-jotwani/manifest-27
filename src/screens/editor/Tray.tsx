@@ -72,7 +72,7 @@ function Pictures() {
       <Yours />
       <h3>Library</h3>
       <input type="search" className="field field-round" aria-label="Search the library" placeholder="Try coffee, beach, dog" value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="chips" role="group" aria-label="Kind of picture">
+      <div className="chips kinds" role="group" aria-label="Kind of picture">
         {KINDS.map(([id, name]) => <button key={id} type="button" className="chip" aria-pressed={kind === id} onClick={() => setKind(id)}>{name}</button>)}
       </div>
       <div className="wall">

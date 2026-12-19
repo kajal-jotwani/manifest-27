@@ -21,7 +21,7 @@ const BY_ID = new Map(PHOTOS.map((p) => [p.id, p]));
 export const photoById = (id: string): Photo | undefined => BY_ID.get(id);
 
 export const KINDS: [PhotoKind | 'all', string][] = [
-  ['all', 'All'], ['travel', 'Travel'], ['home', 'Home'], ['work', 'Work'], ['food', 'Coffee and food'], ['nature', 'Nature'], ['city', 'City'], ['sport', 'Fitness and sport'], ['play', 'Pets and play'],
+  ['all', 'All'], ['travel', 'Travel'], ['sport', 'Fitness'], ['home', 'Home'], ['work', 'Work'], ['food', 'Coffee and food'], ['nature', 'Nature'], ['city', 'City'], ['play', 'Pets and play'],
 ];
 
 const haystack = new Map(PHOTOS.map((p) => [p.id, ` ${p.name} ${p.tags} ${p.kind} `.toLowerCase()]));

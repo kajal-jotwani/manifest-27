@@ -22,6 +22,8 @@
 .drop { position: relative; display: flex; align-items: center; gap: 14px; padding: 18px 16px; border: 2px dashed var(--ink); border-radius: 12px; background: var(--cream); font-size: 15px; line-height: 1.4; cursor: pointer; transition: background .15s; strong { display: block; font-size: 17px; } svg { flex: none; } &:hover, &.is-over { background: #f1ebe2; } &:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; } }
 .chips { display: flex; gap: 6px; }
 .ed-tray .chips:not(.chips-wrap) { margin: 10px -20px 12px; padding: 3px 20px 6px; overflow-x: auto; scrollbar-width: none; }
+/* The kinds of picture all show on a wide tray. Squeezed into one row they hid Fitness off the edge. */
+.ed-tray .chips.kinds { flex-wrap: wrap; gap: 6px 5px; margin: 10px 0 12px; padding: 3px 0 6px; overflow: visible; .chip { min-height: 36px; padding: 0 12px; font-size: 15px; } }
 .wall { columns: 3; column-gap: 6px; }
 .wall-item { position: relative; break-inside: avoid; padding-bottom: 6px; }
 .wall-remove { position: absolute; right: 4px; top: 4px; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: #fff; }
@@ -134,4 +136,8 @@
   .cards, .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .swatches { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .swatch { min-height: 44px; border-radius: 10px; }
+}
+@media (max-width: 860px) {
+  /* On a phone the tray is short, so the kinds stay in one row that scrolls, and fade at the edge to say there is more. */
+  .ed-tray .chips.kinds { flex-wrap: nowrap; overflow-x: auto; margin-inline: -14px; padding-inline: 14px 36px; mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
 }
