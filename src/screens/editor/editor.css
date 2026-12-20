@@ -114,6 +114,8 @@
   .ed-steps { margin-left: auto; }
   .ed-top .wordmark > span:first-child { display: none; }
   .ed-top .wordmark-year i { width: 24px; }
+  /* The phone editor bar has no room for one more button: put the year back by hand here, or with the button on the other screens. */
+  .ed-top .wordmark-reset { display: none; }
   .ed-rail { flex-direction: row; padding: 4px 4px max(4px, env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); button { flex: 1 0 58px; min-height: 56px; font-size: 12px; } }
   .ed-tray { padding: 14px; border: 0; border-top: 1px solid var(--line); h2 { font-size: 22px; } .chips:not(.chips-wrap) { margin-inline: -14px; padding-inline: 14px; } }
   .wall { columns: 4; }
