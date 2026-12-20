@@ -1,5 +1,6 @@
 import { heightOf } from '../../engine/formats';
 import { addPhoto, addTop, duplicate, looseSize, patch, remove, replacePhoto, restack, setSnap, stepPhoto } from '../../engine/ops';
+import { follow } from '../../engine/label';
 import { clamp, newId } from '../../engine/math';
 import { keepInside } from '../../engine/settle';
 import { isPhoto, UNIT, type Board, type Lettering, type Piece, type Place, type TopPiece } from '../../engine/types';
@@ -90,7 +91,8 @@ export async function swapIn(id: string, file: File): Promise<void> {
 }
 
 export function retype(board: Board, id: string, text: string, style: Lettering): Board {
-  return {
+  // Words written on a photo are fitted to it again, whatever their new length.
+  return follow({
     ...board,
     auto: false,
     pieces: board.pieces.map((p) => {
@@ -99,7 +101,7 @@ export function retype(board: Board, id: string, text: string, style: Lettering)
       const size = p.w / measure(p.text, p.style).w, m = measure(text, style), fit = Math.min(size, 960 / m.w);
       return { ...p, text, style, w: m.w * fit, h: m.h * fit };
     }),
-  };
+  });
 }
 
 /** Scale a piece around its centre, between a thumbnail and a little over the whole board. */

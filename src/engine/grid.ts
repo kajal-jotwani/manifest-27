@@ -34,6 +34,22 @@ const TOLERANCE = 0.5;
 
 type Shape = (id: string) => number;
 
+/**
+ * Photos with words written on them. They show a wish, so each should cover more of the board than an
+ * average photo does: `aim` times the average, less when most photos have words on them.
+ */
+interface Big {
+  ids: ReadonlySet<string>;
+  aim: number;
+}
+const NONE: Big = { ids: new Set(), aim: 0 };
+/** How much a captioned photo that is half the size it should be counts against a split, next to the crop. */
+const WEIGHT = 1;
+export const bigOnes = (ids: ReadonlySet<string>, photos: number): Big => ({ ids, aim: Math.min(1.4, (0.85 * photos) / Math.max(1, ids.size)) });
+/** Per column, how many photos have words on them and their summed shape. */
+const bigsIn = (columns: string[][], big: Big, shape: Shape): { n: number[]; a: number[] } =>
+  ({ n: columns.map((c) => c.filter((id) => big.ids.has(id)).length), a: columns.map((c) => sum(c.filter((id) => big.ids.has(id)).map(shape))) });
+
 function widths(columns: string[][], shape: Shape, { height, gap }: Area): { w: number[]; k: number } {
   const w = columns.map((c) => Math.max(1, height - gap * (c.length + 1)) / sum(c.map(shape)));
   return { w, k: (UNIT - gap * (columns.length + 1)) / sum(w) };
@@ -44,7 +60,7 @@ function widths(columns: string[][], shape: Shape, { height, gap }: Area): { w: 
  * A column only matters through its summed shape and its number of photos, so the search below can
  * try thousands of splits by adjusting two totals.
  */
-function score(shapeSum: number[], count: number[], { height, gap }: Area): number {
+function score(shapeSum: number[], count: number[], { height, gap }: Area, bigs?: { n: number[]; a: number[] }, aim = 0): number {
   const n = shapeSum.length;
   let total = 0, widest = 0, thinnest = Infinity;
   for (let i = 0; i < n; i++) {
@@ -54,37 +70,57 @@ function score(shapeSum: number[], count: number[], { height, gap }: Area): numb
     if (w < thinnest) thinnest = w;
   }
   const k = (UNIT - gap * (n + 1)) / total, lopsided = widest / thinnest, sliver = Math.max(0, 0.6 - (thinnest * n * k) / UNIT);
-  return 3 * Math.abs(Math.log(k)) + 0.1 * (lopsided - 1) + 0.4 * Math.max(0, lopsided - 2.2) + 1.5 * sliver;
+  let small = 0;
+  if (bigs) {
+    // A photo is its shape times the column width, tall, and the column width times k, wide.
+    let photos = 0;
+    for (let i = 0; i < n; i++) photos += count[i]!;
+    const want = (aim * UNIT * height) / photos;
+    for (let i = 0; i < n; i++) if (bigs.n[i]) {
+      const w = Math.max(1, height - gap * (count[i]! + 1)) / shapeSum[i]!, area = (bigs.a[i]! / bigs.n[i]!) * w * w * k;
+      if (area < want) small += WEIGHT * bigs.n[i]! * Math.log(want / area);
+    }
+  }
+  return 3 * Math.abs(Math.log(k)) + 0.1 * (lopsided - 1) + 0.4 * Math.max(0, lopsided - 2.2) + 1.5 * sliver + small;
 }
 
-export function cost(columns: string[][], shape: Shape, area: Area): number {
-  return columns.length ? score(columns.map((c) => sum(c.map(shape))), columns.map((c) => c.length), area) : 0;
+export function cost(columns: string[][], shape: Shape, area: Area, big: Big = NONE): number {
+  return columns.length ? score(columns.map((c) => sum(c.map(shape))), columns.map((c) => c.length), area, big.ids.size ? bigsIn(columns, big, shape) : undefined, big.aim) : 0;
 }
 
 /** Hill-climb over single moves and swaps. The photo in `pinned` stays in the column it is in. */
-function improve(start: string[][], shape: Shape, area: Area, pinned?: string): string[][] {
+function improve(start: string[][], shape: Shape, area: Area, pinned?: string, big: Big = NONE): string[][] {
   const columns = start.map((c) => [...c]), sums = columns.map((c) => sum(c.map(shape))), counts = columns.map((c) => c.length);
-  let best = score(sums, counts, area);
+  const bigs = big.ids.size ? bigsIn(columns, big, shape) : undefined, isBig = (id: string) => (big.ids.has(id) ? 1 : 0);
+  const rate = () => score(sums, counts, area, bigs, big.aim);
+  let best = rate();
   for (let step = 0; step < 60; step++) {
     let found = best - 1e-4, pick: [from: number, i: number, to: number, j: number] | null = null;
     for (let from = 0; from < columns.length; from++) for (let i = 0; i < columns[from]!.length; i++) {
-      const id = columns[from]![i]!, a = shape(id);
+      const id = columns[from]![i]!, a = shape(id), heavy = isBig(id);
       if (id === pinned) continue;
       for (let to = 0; to < columns.length; to++) {
         if (to === from) continue;
         const fromSum = sums[from]!, toSum = sums[to]!;
         if (counts[from]! > 1) {
           sums[from] = fromSum - a; sums[to] = toSum + a; counts[from]!--; counts[to]!++;
-          const c = score(sums, counts, area);
+          if (bigs && heavy) { bigs.n[from]!--; bigs.n[to]!++; bigs.a[from]! -= a; bigs.a[to]! += a; }
+          const c = rate();
           if (c < found) { found = c; pick = [from, i, to, -1]; }
           counts[from]!++; counts[to]!--;
+          if (bigs && heavy) { bigs.n[from]!++; bigs.n[to]!--; bigs.a[from]! += a; bigs.a[to]! -= a; }
         }
         if (to > from) for (let j = 0; j < columns[to]!.length; j++) {
-          const other = columns[to]![j]!, b = shape(other);
-          if (other === pinned || a === b) continue;
+          const other = columns[to]![j]!, b = shape(other), change = isBig(other) - heavy;
+          // Two photos of the same shape only swap places when one has words on it and the other has not.
+          if (other === pinned || (a === b && !change)) continue;
           sums[from] = fromSum - a + b; sums[to] = toSum - b + a;
-          const c = score(sums, counts, area);
+          // What has words on it, by count and by shape, that moves from `to` into `from`.
+          const inA = isBig(other) * b - heavy * a;
+          if (bigs && (heavy || isBig(other))) { bigs.n[from]! += change; bigs.n[to]! -= change; bigs.a[from]! += inA; bigs.a[to]! -= inA; }
+          const c = rate();
           if (c < found) { found = c; pick = [from, i, to, j]; }
+          if (bigs && (heavy || isBig(other))) { bigs.n[from]! -= change; bigs.n[to]! += change; bigs.a[from]! -= inA; bigs.a[to]! += inA; }
         }
         sums[from] = fromSum; sums[to] = toSum;
       }
@@ -93,14 +129,17 @@ function improve(start: string[][], shape: Shape, area: Area, pinned?: string): 
     const [from, i, to, j] = pick, id = columns[from]![i]!;
     if (j < 0) { columns[from]!.splice(i, 1); columns[to]!.splice(Math.min(i, columns[to]!.length), 0, id); }
     else { columns[from]![i] = columns[to]![j]!; columns[to]![j] = id; }
-    for (const n of [from, to]) { sums[n] = sum(columns[n]!.map(shape)); counts[n] = columns[n]!.length; }
+    for (const n of [from, to]) {
+      sums[n] = sum(columns[n]!.map(shape)); counts[n] = columns[n]!.length;
+      if (bigs) { const mine = columns[n]!.filter((o) => big.ids.has(o)); bigs.n[n] = mine.length; bigs.a[n] = sum(mine.map(shape)); }
+    }
     best = found;
   }
   return columns;
 }
 
 /** Deal the photos into columns from nothing: every sensible number of columns, from a few different starts. */
-export function deal(tiles: Tile[], area: Area): string[][] {
+export function deal(tiles: Tile[], area: Area, big: Big = NONE): string[][] {
   if (!tiles.length) return [];
   const shape = shapes(tiles), bySize = [...tiles].sort((p, q) => q.a - p.a), starts = [tiles, bySize, [...bySize].reverse(), tiles.filter((_, i) => i % 2).concat(tiles.filter((_, i) => i % 2 === 0))];
   let best: string[][] = [], bestCost = Infinity;
@@ -111,7 +150,7 @@ export function deal(tiles: Tile[], area: Area): string[][] {
       columns[shortest]!.push(tile.id);
       filled[shortest]! += shape(tile.id);
     }
-    const tuned = improve(columns, shape, area), c = cost(tuned, shape, area);
+    const tuned = improve(columns, shape, area, undefined, big), c = cost(tuned, shape, area, big);
     if (c < bestCost - 1e-6) { bestCost = c; best = tuned; }
   }
   return mixed(best, tiles);
@@ -129,14 +168,14 @@ function shapes(tiles: Tile[]): Shape {
 }
 
 /** Drop ids that are gone, add ids that are new, and lose empty columns. */
-function reconcile(columns: string[][], tiles: Tile[], area: Area): string[][] {
+function reconcile(columns: string[][], tiles: Tile[], area: Area, big: Big): string[][] {
   const known = new Set(tiles.map((t) => t.id)), seen = new Set<string>(), shape = shapes(tiles);
   let kept = columns.map((c) => c.filter((id) => known.has(id) && !seen.has(id) && seen.add(id))).filter((c) => c.length);
   for (const tile of tiles) {
     if (seen.has(tile.id)) continue;
     const options = kept.map((_, n) => kept.map((c, i) => (i === n ? [...c, tile.id] : c)));
     if (kept.length < MAX_COLUMNS) options.push([...kept, [tile.id]]);
-    kept = options.reduce((a, b) => (cost(b, shape, area) < cost(a, shape, area) ? b : a));
+    kept = options.reduce((a, b) => (cost(b, shape, area, big) < cost(a, shape, area, big) ? b : a));
   }
   return kept;
 }
@@ -160,9 +199,10 @@ export function place(columns: string[][], tiles: Tile[], area: Area): Record<st
 
 /** The same photos are packed again on every movement of a drag, so the last answer is kept. */
 let remembered = { key: '', cost: 0 };
-function idealCost(tiles: Tile[], area: Area): number {
-  const key = `${area.height}/${area.gap}/${tiles.map((t) => `${t.id}:${t.a}`).join()}`;
-  if (remembered.key !== key) remembered = { key, cost: cost(deal(tiles, area), shapes(tiles), area) };
+const keyOf = (tiles: Tile[], area: Area, big: Big) => `${area.height}/${area.gap}/${tiles.map((t) => `${t.id}:${t.a}${big.ids.has(t.id) ? '*' : ''}`).join()}`;
+function idealCost(tiles: Tile[], area: Area, big: Big): number {
+  const key = keyOf(tiles, area, big);
+  if (remembered.key !== key) remembered = { key, cost: cost(deal(tiles, area, big), shapes(tiles), area, big) };
   return remembered.cost;
 }
 
@@ -173,17 +213,21 @@ export interface PackOptions {
   keep?: boolean;
   /** Nobody has arranged this board by hand yet, so it may be tidied for a smaller gain. */
   tidy?: boolean;
+  /** Photos with words on them, which are given more room. */
+  big?: ReadonlySet<string>;
 }
 
 /** Pack the photos, keeping as much of the existing arrangement as still works. */
-export function pack(tiles: Tile[], area: Area, columns: string[][] = [], { pinned, keep, tidy }: PackOptions = {}): Packed {
+export function pack(tiles: Tile[], area: Area, columns: string[][] = [], { pinned, keep, tidy, big: ids }: PackOptions = {}): Packed {
   if (!tiles.length) return { columns: [], places: {} };
-  const shape = shapes(tiles);
-  let next = columns.length ? reconcile(columns, tiles, area) : deal(tiles, area);
+  const shape = shapes(tiles), here = new Set(tiles.map((t) => t.id)), big = ids?.size ? bigOnes(new Set([...ids].filter((id) => here.has(id))), tiles.length) : NONE;
+  let next = columns.length ? reconcile(columns, tiles, area, big) : deal(tiles, area, big);
+  // A fresh deal is the best split there is, so the first drag on this board need not work it out again.
+  if (!columns.length) remembered = { key: keyOf(tiles, area, big), cost: cost(next, shape, area, big) };
   if (columns.length && !keep) {
-    const ideal = idealCost(tiles, area);
-    if (cost(next, shape, area) > ideal + (tidy && !pinned ? TOLERANCE / 3 : TOLERANCE)) next = improve(next, shape, area, pinned);
-    if (!pinned && cost(next, shape, area) > ideal + TOLERANCE) next = deal(tiles, area);
+    const ideal = idealCost(tiles, area, big);
+    if (cost(next, shape, area, big) > ideal + (tidy && !pinned ? TOLERANCE / 3 : TOLERANCE)) next = improve(next, shape, area, pinned, big);
+    if (!pinned && cost(next, shape, area, big) > ideal + TOLERANCE) next = deal(tiles, area, big);
   }
   return { columns: next, places: place(next, tiles, area) };
 }

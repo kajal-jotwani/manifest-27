@@ -13,7 +13,7 @@ import { TAPES } from '../paint/tapes';
  * A whole board inside a link. It is written small, squeezed, and put after the #, which browsers
  * never send to a server. Pictures from someone's own device are too big for that and stay home.
  */
-type Row = [kind: 0 | 1 | 2 | 3, what: string, x: number, y: number, w: number, h: number, r: number, flip: 0 | 1, extra?: string];
+type Row = [kind: 0 | 1 | 2 | 3, what: string, x: number, y: number, w: number, h: number, r: number, flip: 0 | 1, extra?: string, on?: number];
 interface Packed {
   v: 1;
   n: string;
@@ -56,7 +56,9 @@ export async function encode(board: Board): Promise<string> {
   const pieces = board.pieces.filter((p) => !(isPhoto(p) && isUpload(p.src))), index = new Map(pieces.map((p, i) => [p.id, i]));
   const rows = pieces.map((p): Row => {
     const place = [round(p.x), round(p.y), round(p.w), round(p.h), round(p.r), p.flip ? 1 : 0] as const;
-    return isPhoto(p) ? [0, p.src, ...place, p.edge] : p.kind === 'card' ? [1, p.card, ...place] : p.kind === 'text' ? [2, p.text, ...place, p.style] : [3, p.tape, ...place];
+    // Words written on a photo name it by its row. A photo that stays home takes nothing with it: its words go loose.
+    const on = p.kind === 'text' && p.on ? index.get(p.on) : undefined;
+    return isPhoto(p) ? [0, p.src, ...place, p.edge] : p.kind === 'card' ? [1, p.card, ...place] : p.kind === 'text' ? (on === undefined ? [2, p.text, ...place, p.style] : [2, p.text, ...place, p.style, on]) : [3, p.tape, ...place];
   });
   const packed: Packed = {
     v: 1, n: board.name, f: board.format, s: board.sheet, l: board.layout, p: board.paper, t: board.pattern, d: board.seed,
@@ -76,19 +78,25 @@ export async function decode(text: string): Promise<Board | null> {
     if (raw.v !== 1 || !Array.isArray(raw.i)) return null;
     const size = { format: pick(raw.f, FORMAT_IDS, 'laptop'), sheet: pick(raw.s, SHEET_IDS, 'a4') }, H = heightOf(size);
     const num = (v: unknown, lo: number, hi: number, otherwise: number) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, lo, hi) : otherwise);
-    const ids: (string | null)[] = [], pieces: Piece[] = [];
+    const ids: (string | null)[] = [], pieces: Piece[] = [], written: [piece: number, row: unknown][] = [];
     for (const row of raw.i.slice(0, 120)) {
       ids.push(null);
       if (!Array.isArray(row) || typeof row[1] !== 'string') continue;
-      const [kind, what, x, y, w, h, r, flip, extra] = row, id = newId();
+      const [kind, what, x, y, w, h, r, flip, extra, on] = row, id = newId();
       const place = { id, x: num(x, -300, 1300, 500), y: num(y, -300, H + 300, H / 2), w: num(w, 8, 2600, 200), h: num(h, 4, 4000, 200), r: num(r, -360, 360, 0), flip: flip === 1 };
       const photo = kind === 0 ? photoById(what) : undefined;
       if (photo) pieces.push({ ...place, kind: 'photo', src: what, a: photo.a, edge: pick(extra, EDGES, 'none') });
       else if (kind === 1 && hasCard(what)) pieces.push({ ...place, kind: 'card', card: what });
-      else if (kind === 2 && what.trim()) pieces.push({ ...place, kind: 'text', text: what.slice(0, 120), style: pick(extra, Object.keys(STYLES) as Lettering[], 'serif') });
+      else if (kind === 2 && what.trim()) { if (on !== undefined) written.push([pieces.length, on]); pieces.push({ ...place, kind: 'text', text: what.slice(0, 120), style: pick(extra, Object.keys(STYLES) as Lettering[], 'serif') }); }
       else if (kind === 3 && TAPES.some((t) => t.id === what)) pieces.push({ ...place, kind: 'tape', tape: what });
       else continue;
       ids[ids.length - 1] = id;
+    }
+    // Words only go back on a photo that made it into this board.
+    const photoIds = new Set(pieces.filter(isPhoto).map((p) => p.id));
+    for (const [n, row] of written) {
+      const target = Number.isInteger(row) ? ids[row as number] : null;
+      if (target && photoIds.has(target)) pieces[n] = { ...(pieces[n] as Extract<Piece, { kind: 'text' }>), on: target };
     }
     const flags = num(raw.g, 0, 7, 1), snap = !!(flags & 1), paper = typeof raw.p === 'string' && /^#[0-9a-f]{6}$/i.test(raw.p) ? raw.p : PAPERS[0]![0];
     const board: Board = {

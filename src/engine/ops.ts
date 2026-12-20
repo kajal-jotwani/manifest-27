@@ -1,6 +1,7 @@
 import { heightOf, sizeKey } from './formats';
 import { withEdge } from './frame';
 import { dropInto, GAP, holds, pack, place, type Area, type PackOptions } from './grid';
+import { captioned, follow, loosened } from './label';
 import { clamp, newId } from './math';
 import { scatter } from './scatter';
 import { bounds, keepInside, settle } from './settle';
@@ -10,6 +11,13 @@ import { isPhoto, isTop, UNIT, type Arrangement, type Board, type Edge, type For
 
 const areaOf = (b: Board): Area => ({ height: heightOf(b), gap: b.gaps ? GAP : 0 });
 const tiles = (b: Board) => b.pieces.filter(isPhoto);
+/** No flatter than this, so a wide photo with words on it is cut a little at the sides and has room for them. */
+const CAPTIONED = 0.8;
+/** The photos as the grid sees them: a photo with words on it is cut squarer. */
+const cells = (b: Board, photos = tiles(b)) => {
+  const big = captioned(b);
+  return big.size ? photos.map((p) => (big.has(p.id) ? { id: p.id, a: Math.max(p.a, CAPTIONED) } : p)) : photos;
+};
 /** In the grid, words, cards and tape sit on top of the pictures. On a free board, whatever order was chosen stands. */
 const ordered = (pieces: Piece[], snap = true): Piece[] => (snap ? [...pieces.filter(isPhoto), ...pieces.filter(isTop)] : pieces);
 
@@ -20,10 +28,48 @@ function stacked(b: Board, piece: Piece, above?: string): Piece[] {
   return [...b.pieces.slice(0, at + 1), piece, ...b.pieces.slice(at + 1)];
 }
 
+/** Pack the grid, if the board has one, and put every caption back on its photo. */
 function packed(b: Board, how: PackOptions = {}): Board {
-  if (!b.snap) return b;
-  const { columns, places } = pack(tiles(b), areaOf(b), b.columns, { tidy: b.auto, ...how });
-  return { ...b, columns, pieces: ordered(b.pieces.map((p) => (isPhoto(p) ? { ...p, ...places[p.id]!, edge: 'none' } : p))) };
+  if (!b.snap) return follow(b);
+  const { columns, places } = pack(cells(b), areaOf(b), b.columns, { tidy: b.auto, big: captioned(b), ...how });
+  return follow({ ...b, columns, pieces: ordered(b.pieces.map((p) => (isPhoto(p) ? { ...p, ...places[p.id]!, edge: 'none' } : p))) });
+}
+
+/** Cards and loose words make way for captions, which have to stay on their photos. */
+function apart(b: Board): Board {
+  const tops = b.pieces.filter(isTop);
+  if (!tops.some((p) => p.kind === 'text' && p.on)) return b;
+  const moved = new Map(settle(tops, heightOf(b), tops, (p) => p.kind === 'text' && !!p.on).map((p) => [p.id, p]));
+  return { ...b, pieces: b.pieces.map((p) => moved.get(p.id) ?? p) };
+}
+
+/** How much bigger a cutting with words on it is dealt on a collage. Instant photos keep their size: they must not touch. */
+const GROW = 1.2;
+
+/**
+ * Deal the photos of a loose board. On a collage the ones with words on them get cells of their own,
+ * spread over the paper, and come out as big as their cell allows (up to a fifth bigger than the rest),
+ * so they never cover one another and no caption lands on another wish. They go on top, the lowest
+ * first, so a neighbour never covers the bottom edge where the words are.
+ */
+function dealt(photos: PhotoPiece[], height: number, layout: 'collage' | 'polaroid', seed: number, big: ReadonlySet<string>, again = false): PhotoPiece[] {
+  const out = scatter(photos, height, layout, seed, again);
+  if (!big.size) return out;
+  let marked = out.filter((p) => big.has(p.id));
+  if (layout === 'collage') {
+    const k = marked.length, cols = clamp(Math.round(Math.sqrt((k * UNIT) / height)), 1, k), rows = Math.ceil(k / cols), last = k - (rows - 1) * cols;
+    const cw = UNIT / cols, ch = height / rows, byY = [...marked].sort((p, q) => p.y - q.y);
+    // Row by row from the top, and left to right in each row, so each keeps roughly the spot it was dealt.
+    const order = Array.from({ length: rows }, (_, r) => byY.slice(r * cols, (r + 1) * cols).sort((p, q) => p.x - q.x)).flat();
+    marked = order.map((p, i) => {
+      const row = Math.floor(i / cols), shift = row === rows - 1 ? (cols - last) / 2 : 0;
+      const cx = ((i % cols) + shift + 0.5) * cw, cy = (row + 0.5) * ch, box = bounds(p);
+      const f = Math.min(GROW, (cw * 0.94) / box.w, (ch * 0.94) / box.h), fits = bounds({ ...p, w: p.w * f, h: p.h * f });
+      const sx = (cw - fits.w) / 2, sy = (ch - fits.h) / 2;
+      return { ...p, w: p.w * f, h: p.h * f, x: cx + clamp(p.x - cx, -sx, sx), y: cy + clamp(p.y - cy, -sy, sy) };
+    });
+  }
+  return [...out.filter((p) => !big.has(p.id)), ...marked.sort((p, q) => q.y - p.y)];
 }
 
 /** Template cards are placed on a board this tall, then carried to whatever size is open. */
@@ -56,12 +102,16 @@ export interface Recipe {
 export function compose(recipe: Recipe, size: Pick<Board, 'format' | 'sheet'>): Board {
   const snap = recipe.layout === 'grid' || recipe.layout === 'journal', height = heightOf(size);
   const photos: PhotoPiece[] = recipe.photos.map((p, i) => ({ ...p, kind: 'photo', id: `${recipe.seed}-${i}`, edge: 'none', x: 500, y: height / 2, w: 200, h: 200 * p.a, r: 0 }));
+  // Captions are placed on their photos once those have places. Only the other words and cards are carried.
+  const onPhotos = new Set(recipe.tops.flatMap((p) => (p.kind === 'text' && p.on ? [p.on] : [])));
+  const loose = recipe.tops.filter((p) => !(p.kind === 'text' && p.on)), captions = recipe.tops.filter((p) => p.kind === 'text' && p.on);
+  const stack = snap ? photos : dealt(photos, height, recipe.layout as 'collage' | 'polaroid', recipe.seed, onPhotos);
   const board: Board = {
     id: newId(), name: recipe.name, format: size.format, sheet: size.sheet, layout: recipe.layout, paper: recipe.paper, pattern: 'plain',
     snap, gaps: recipe.layout === 'journal', auto: true, seed: recipe.seed, columns: [], memory: {},
-    pieces: [...(snap ? photos : scatter(photos, height, recipe.layout as 'collage' | 'polaroid', recipe.seed)), ...carryTops(recipe.tops, DRAFT_HEIGHT, height)],
+    pieces: [...stack, ...carryTops(loose, DRAFT_HEIGHT, height), ...captions],
   };
-  return packed(board);
+  return apart(packed(board));
 }
 
 export function blank(size: Pick<Board, 'format' | 'sheet'>, name = 'My 2027'): Board {
@@ -89,12 +139,12 @@ function untouched(b: Board, size: Board): [before: Record<string, Place>, after
   const photos = tiles(b), byId = (list: PhotoPiece[]) => Object.fromEntries(list.map((p) => [p.id, p]));
   const here = new Set(photos.map((p) => p.id)), columns = b.columns.map((c) => c.filter((id) => here.has(id))).filter((c) => c.length);
   if (columns.length) {
-    const inGrid = new Set(columns.flat()), own = photos.filter((p) => inGrid.has(p.id)), next = pack(own, areaOf(size));
+    const inGrid = new Set(columns.flat()), own = cells(b, photos.filter((p) => inGrid.has(p.id))), next = pack(own, areaOf(size), [], { big: captioned(b) });
     return [place(columns, own, areaOf(b)), next.places, next.columns];
   }
   if (b.layout !== 'collage' && b.layout !== 'polaroid') return [{}, {}, []];
   const own = photos.filter((p) => b.auto || p.id.startsWith(`${b.seed}-`)).sort((p, q) => p.id.localeCompare(q.id, 'en', { numeric: true }));
-  const deal = (height: number) => byId(scatter(own, height, b.layout as 'collage' | 'polaroid', b.seed, true));
+  const big = captioned(b), deal = (height: number) => byId(dealt(own, height, b.layout as 'collage' | 'polaroid', b.seed, big, true));
   return [deal(heightOf(b)), deal(heightOf(size)), []];
 }
 
@@ -139,22 +189,24 @@ export function resize(b: Board, next: { format?: FormatId; sheet?: SheetId }): 
 
   if (b.snap) {
     const columns = kept?.snap ? kept.columns : same ? b.columns : [];
-    return packed({ ...size, memory, columns, pieces: [...tiles(b), ...onTop] }, { keep: holds(columns, tiles(b)) });
+    const made = packed({ ...size, memory, columns, pieces: [...tiles(b), ...onTop] }, { keep: holds(columns, tiles(b)) });
+    return same || kept ? made : apart(made);
   }
   const loose = same ? { photos: tiles(b).map((p) => ({ ...p, y: (p.y * to) / from })), columns: b.columns } : carryPhotos(b, size), back = kept && !kept.snap;
   const moved = new Map<string, Piece>([...tiles(b).map((p, i) => [p.id, back ? put(p, loose.photos[i]!) : loose.photos[i]!] as const), ...onTop.map((p) => [p.id, p] as const)]);
   // The stack keeps its order at every size.
-  return { ...size, memory, columns: back ? kept.columns : loose.columns, pieces: b.pieces.map((p) => moved.get(p.id)!) };
+  const made = follow({ ...size, memory, columns: back ? kept.columns : loose.columns, pieces: b.pieces.map((p) => moved.get(p.id)!) });
+  return same || kept ? made : apart(made);
 }
 
 export function setSnap(b: Board, snap: boolean): Board {
   if (!snap) return { ...b, snap, auto: false };
   const photos = tiles(b), here = new Set(photos.map((p) => p.id));
   let columns = b.columns.map((c) => c.filter((id) => here.has(id))).filter((c) => c.length);
-  const cells = columns.length ? { ...placesOf(b), ...place(columns, photos, areaOf(b)) } : {}, listed = new Set(columns.flat()), strays = photos.filter((p) => !listed.has(p.id) || !isHome(p, cells[p.id]));
+  const spots = columns.length ? { ...placesOf(b), ...place(columns, cells(b, photos), areaOf(b)) } : {}, listed = new Set(columns.flat()), strays = photos.filter((p) => !listed.has(p.id) || !isHome(p, spots[p.id]));
   // Switching back on keeps the arrangement. Pictures that were carried off are dropped in where they lie.
   if (strays.length > photos.length * 0.4) columns = [];
-  else for (const p of strays) columns = dropInto(columns, cells, p.id, p.x, p.y);
+  else for (const p of strays) columns = dropInto(columns, spots, p.id, p.x, p.y);
   return packed({ ...b, snap, columns, pieces: b.pieces.map((p) => (isPhoto(p) ? { ...p, r: 0 } : p)) }, { keep: !strays.length && holds(columns, photos) });
 }
 
@@ -187,8 +239,13 @@ export function addTop(b: Board, top: TopPiece): Board {
 
 const placesOf = (b: Board): Record<string, Place> => Object.fromEntries(b.pieces.map((p) => [p.id, p]));
 
+/**
+ * Move, size, turn or flip one piece by hand. Words moved on their own stop following their photo; a photo
+ * moved on a free board takes its caption with it.
+ */
 export function patch(b: Board, id: string, change: Partial<Place> & { flip?: boolean }): Board {
-  return { ...b, auto: false, pieces: b.pieces.map((p) => (p.id === id ? { ...p, ...change } : p)) };
+  const next = { ...b, auto: false, pieces: b.pieces.map((p) => (p.id === id ? loosened({ ...p, ...change }) : p)) };
+  return next.pieces.some((p) => p.id === id && isPhoto(p)) ? follow(next) : next;
 }
 
 /** Put a packed photo down at a point and let its neighbours make room. */
@@ -219,7 +276,8 @@ export function remove(b: Board, id: string): Board {
 export function duplicate(b: Board, id: string): { board: Board; id: string } {
   const p = b.pieces.find((q) => q.id === id);
   if (!p) return { board: b, id };
-  const copy = keepInside({ ...p, id: newId(), x: p.x + 36, y: p.y + 36 }, heightOf(b), -Math.min(p.w, p.h) / 2);
+  // A copy of a caption is a loose copy: the photo already has its words.
+  const copy = keepInside(loosened({ ...p, id: newId(), x: p.x + 36, y: p.y + 36 }), heightOf(b), -Math.min(p.w, p.h) / 2);
   return { id: copy.id, board: packed({ ...b, pieces: stacked(b, copy, id) }) };
 }
 
@@ -229,13 +287,20 @@ export function replacePhoto(b: Board, id: string, photo: { src: string; a: numb
 }
 
 export function setEdge(b: Board, id: string, edge: Edge): Board {
-  return { ...b, pieces: b.pieces.map((p) => (p.id === id && isPhoto(p) ? withEdge(p, edge) : p)) };
+  return follow({ ...b, pieces: b.pieces.map((p) => (p.id === id && isPhoto(p) ? withEdge(p, edge) : p)) });
 }
 
 const overlap = (p: Place, q: Place): boolean => {
   const a = bounds(p), c = bounds(q);
   return Math.abs(p.x - q.x) * 2 < a.w + c.w && Math.abs(p.y - q.y) * 2 < a.h + c.h;
 };
+
+/** A photo's words come along wherever it goes in the stack, so it never hides them. */
+function over(pieces: Piece[]): Piece[] {
+  const late = new Set(pieces.flatMap((p, i) => (p.kind === 'text' && p.on && pieces.findIndex((q) => q.id === p.on) > i ? [p.id] : [])));
+  if (!late.size) return pieces;
+  return pieces.filter((p) => !late.has(p.id)).flatMap((p) => [p, ...pieces.filter((q) => late.has(q.id) && q.kind === 'text' && q.on === p.id)]);
+}
 
 /**
  * Change what sits in front of what. `front` and `back` go all the way; `up` and `down` go past the next
@@ -255,6 +320,6 @@ export function restack(b: Board, id: string, where: 'front' | 'back' | 'up' | '
     if (!b.pieces[j] || !passable(b.pieces[j]!)) return b;
     at = j;
   }
-  const next = ordered([...rest.slice(0, at), p, ...rest.slice(at)], b.snap);
+  const next = ordered(over([...rest.slice(0, at), p, ...rest.slice(at)]), b.snap);
   return next.every((q, n) => q === b.pieces[n]) ? b : { ...b, auto: false, pieces: next };
 }

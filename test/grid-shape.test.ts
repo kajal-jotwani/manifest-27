@@ -1,6 +1,8 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 // The editor store keeps boards in IndexedDB. Here they only need to exist in memory.
+// Lettering is measured on a canvas in the browser. Here a rough width per letter does.
+vi.mock('../src/paint/lettering', async (real) => ({ ...(await real<typeof import('../src/paint/lettering')>()), measure: (text: string) => ({ w: Math.min(text.length, 20) * 0.6 + 1, h: Math.ceil(text.length / 20) * 1.3 + 0.6 }) }));
 vi.mock('idb-keyval', () => ({ createStore: () => ({}), set: async () => {}, get: async () => undefined, del: async () => {}, delMany: async () => {}, entries: async () => [], keys: async () => [] }));
 const g = globalThis as Record<string, unknown>;
 g.window ??= globalThis;
@@ -11,7 +13,7 @@ afterAll(() => vi.useRealTimers());
 
 const { useEditor, undo } = await import('../src/store/editor');
 const { fromTemplate, TEMPLATES } = await import('../src/data/templates');
-const { freed, layered, pieceKey } = await import('../src/screens/editor/pieces');
+const { freed, layered, pieceKey, retype } = await import('../src/screens/editor/pieces');
 const await_ops = await import('../src/engine/ops');
 const { isPhoto } = await import('../src/engine/types');
 
@@ -123,3 +125,14 @@ describe('layering, as the review found it', () => {
   });
 });
 const setSnapFree = () => await_ops.setSnap(gridBoard(), false);
+
+describe('words written on a photo', () => {
+  it('are fitted to it again when they are retyped', () => {
+    const b = gridBoard(), photo = b.pieces.find(isPhoto)!;
+    const on = { ...b, pieces: [...b.pieces, { kind: 'text' as const, id: 'cap', text: 'visit Fuji', style: 'serif' as const, on: photo.id, x: photo.x, y: photo.y, w: photo.w * 0.6, h: 40, r: 0 }] };
+    const after = retype(on, 'cap', 'visit Mount Fuji with my sister next spring, finally', 'typed'), cap = after.pieces.find((p) => p.id === 'cap')!;
+    expect(cap.w).toBeLessThanOrEqual(photo.w * 0.85);
+    expect(Math.abs(cap.x - photo.x) + cap.w / 2).toBeLessThanOrEqual(photo.w / 2);
+    expect(cap.y + cap.h / 2).toBeLessThanOrEqual(photo.y + photo.h / 2);
+  });
+});

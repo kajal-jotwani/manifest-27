@@ -142,25 +142,53 @@ function named(p: Photo, words: string[]): number {
  * must be what the photo is of, not where it happened to be taken: the running track tagged `berlin` is not Berlin.
  */
 export function libraryShows(subject: string): Photo | undefined {
-  const words = wordsOf(subject).filter((w) => w.length > 2 && !STOP.has(w));
+  const words = wordsOf(ALSO[subject.toLowerCase().trim()] ?? subject).filter((w) => w.length > 2 && !STOP.has(w));
   return words.length ? PHOTOS.find((p) => named({ ...p, tags: p.tags.split(' ').slice(0, 4).join(' ') }, words) === words.length) : undefined;
 }
 
-/** The photos for one wish, best first: those it names, then its themes' photos taken in turn. */
+/** Other names for what the library already shows. */
+const ALSO: Record<string, string> = { sakura: 'cherry blossom', 'cherry blossoms': 'cherry blossom', aurora: 'northern lights', 'aurora borealis': 'northern lights', 'eiffel': 'eiffel tower' };
+const MOUNTAIN = /\b(?:mount|mt|peak|volcano|summit|alps|everest|kilimanjaro|matterhorn|himalayas?|andes|rockies|dolomites)\b/i;
+const CLIMB = /^(?:climb|hike|trek|summit)/;
+
+/**
+ * How well a photo shows the words: a word in its name counts most, then one of its first few tags, and a
+ * word deep in its tags hardly at all. `pour-over coffee` is tagged `learn`, but it is no picture of learning.
+ */
+function weighed(p: Photo, words: string[]): number {
+  const tags = p.tags.split(' '), head = ` ${p.id} ${p.name} `, near = ` ${tags.slice(0, 4).join(' ')} `, far = ` ${tags.slice(4).join(' ')} `;
+  const has = (text: string, w: string) => holds(text, w) || stems(w).some((stem) => stem !== w && text.includes(` ${stem} `));
+  return words.reduce((n, w) => n + (has(head, w) ? 3 : has(near, w) ? 2 : has(far, w) ? 1 : 0), 0);
+}
+
+/**
+ * The photos for one wish, best first: the one that shows it, those it names, then its themes' photos taken
+ * in turn. The first one is the photo the wish's words are written on.
+ */
 function handFor(text: string, subjects: string[]): string[] {
   // Only what someone wants more of picks pictures by name: `less phone` must not put phones on the board.
-  const words = wanted(text).filter((w) => w.length > 2 && !RELIEF.test(w));
+  // A place the library lacks is one thing, not its words: the Grand Canyon is no grand library, Niagara Falls no falling leaves.
+  const missing = new Set(subjects.filter((s) => !libraryShows(s)).flatMap((s) => wordsOf(s)));
+  const words = wanted(text).filter((w) => w.length > 2 && !RELIEF.test(w) && !missing.has(w));
   // Until a photo of the peak itself arrives, a mountain stands in for it.
-  if (subjects.some((s) => /\b(?:mount|mt|peak|volcano|summit)\b/i.test(s))) words.push('mountain');
+  const peak = (s: string) => MOUNTAIN.test(s) || words.some((w) => CLIMB.test(w));
+  if (subjects.some(peak)) words.push('mountain');
   const own = subjects.flatMap((s) => libraryShows(s)?.id ?? []);
-  const byName = PHOTOS.map((p) => ({ id: p.id, hits: named(p, words) })).filter((x) => x.hits).sort((a, b) => b.hits - a.hits).slice(0, 6).map((x) => x.id);
+  // Something the library has another name for comes first: `Sakura in Japan` shows the blossom, not Tokyo.
+  const also = words.flatMap((w) => (ALSO[w] ? libraryShows(ALSO[w])?.id ?? [] : []));
+  // The main place may be one the library lacks, like Mount Fuji: then a mountain shows it, not Tokyo.
+  const main = subjects[0], shown = main ? libraryShows(main)?.id : undefined;
+  const standIn = main && !shown && peak(main) ? PHOTOS.find((p) => named(p, ['mountain'])  && words.some((w) => w !== 'mountain' && named(p, [w])))?.id ?? PHOTOS.find((p) => named(p, ['mountain']))?.id : undefined;
+  const scored = PHOTOS.map((p) => ({ id: p.id, hits: weighed(p, words) })).filter((x) => x.hits).sort((a, b) => b.hits - a.hits);
+  // A word deep in a photo's tags only counts after the photos of the wish's themes.
+  const byName = scored.filter((x) => x.hits >= 2).slice(0, 6).map((x) => x.id), faint = scored.filter((x) => x.hits < 2).slice(0, 3).map((x) => x.id);
   const themes = themesIn(text).slice(0, 3).map(({ theme }) => theme);
   // `Go to Bali` names a place, so it is a trip, even though no travel word was used.
   const travel = THEMES.find((t) => t.id === 'travel')!;
   if (subjects.length && !themes.includes(travel)) themes.push(travel);
   const decks = themes.map((theme) => theme.photos.split(' ')), dealt: string[] = [];
   for (let round = 0; decks.some((d) => d.length > round); round++) for (const deck of decks) if (deck[round]) dealt.push(deck[round]!);
-  return [...new Set([...own, ...byName, ...dealt])];
+  return [...new Set([...also, ...(shown ? [shown] : []), ...(standIn ? [standIn] : []), ...own, ...byName, ...dealt, ...faint])];
 }
 
 export function match(sentence: string): Plan {
@@ -180,12 +208,13 @@ export function match(sentence: string): Plan {
     if (find && !libraryShows(s) && !finds.some((f) => f.toLowerCase() === find.toLowerCase())) finds.push(find);
   }
   finds.splice(LIMITS.finds);
-  const most = 18 - finds.length, hands = wishes.map((w) => w.hand).filter((h) => h.length);
+  // Fewer, bigger pictures for a few wishes; two or so each for a long list.
+  const hands = wishes.map((w) => w.hand).filter((h) => h.length), most = Math.min(18, Math.max(12, hands.length * 2 + 6)) - finds.length;
   for (let round = 0; picked.length < most && hands.some((h) => h.length > round); round++) for (const hand of hands) if (picked.length < most) take(hand[round]);
   // Filling up never brings back what someone wants less of: `give up coffee` gets no coffee cup.
   const want = wanted(sentence), unwanted = wordsOf(sentence).filter((w) => w.length > 2 && !STOP.has(w) && !want.includes(w));
   const fine = (id: string) => !unwanted.length || !named(library.get(id)!, unwanted);
-  for (const id of FILLER) if (picked.length < (hands.length || finds.length ? 15 - finds.length : 18) && fine(id)) take(id);
+  for (const id of FILLER) if (picked.length < (hands.length || finds.length ? most : 18) && fine(id)) take(id);
   for (const p of PHOTOS) if (picked.length < LIMITS.photos[0] && fine(p.id)) take(p.id);
   for (const p of PHOTOS) if (picked.length < LIMITS.photos[0]) take(p.id);
 
@@ -198,19 +227,35 @@ export function match(sentence: string): Plan {
     if (w.subjects.length || !themesShown.has(theme)) { shown.push(w); themesShown.add(theme); }
   }
   for (const w of heard) if (!shown.includes(w)) shown.push(w);
-  const lines = shown.slice(0, 5).sort((a, b) => heard.indexOf(a) - heard.indexOf(b)).map((w) => tidy(w.caption, LIMITS.wordLength)).filter(Boolean);
+  const said = shown.slice(0, 5).sort((a, b) => heard.indexOf(a) - heard.indexOf(b)).map((w) => ({ w, text: tidy(w.caption, LIMITS.wordLength) })).filter((l) => l.text);
+  // Each wish's words go on the photo that shows it: the one found for it, or its own best photo in the library.
+  const used = new Set<string>();
+  const lines: { text: string; photo?: string; find?: string }[] = said.map(({ w, text }) => {
+    const find = w.subjects.map((s) => finds.find((f) => f.toLowerCase() === tidy(s, LIMITS.find).toLowerCase())).find((f) => f && !used.has(`find:${f.toLowerCase()}`));
+    const photo = w.hand.slice(0, 6).find((id) => picked.includes(id) && !used.has(id));
+    if (find) used.add(`find:${find.toLowerCase()}`);
+    if (photo) used.add(photo);
+    return { text, ...(photo ? { photo } : {}), ...(find ? { find } : {}) };
+  });
+  // A wish with no photo of its own (`Become a lawyer`, or words the library cannot read) is still written on
+  // a photo, one no other wish is on, rather than left floating over somebody else's.
+  for (const line of lines) if (!line.photo && !line.find) {
+    const spare = picked.find((id) => !used.has(id) && !lines.some((l) => l.photo === id));
+    if (spare) { line.photo = spare; used.add(spare); }
+  }
   // One wish on its own also gets a line from its theme, like a friend's note beside it.
-  if (lines.length === 1 && main) lines.push(main.says[Math.floor(random() * main.says.length)]!);
+  if (lines.length === 1 && main) lines.push({ text: main.says[Math.floor(random() * main.says.length)]! });
 
   const themes = found.slice(0, 3).map((f) => f.theme), cards = [...new Set(themes.flatMap((t) => t.cards.split(' ').slice(0, 2)))].slice(0, 2);
   const styles: Lettering[] = ['serif', 'italic', 'label', 'typed'], first = Math.floor(random() * styles.length);
-  const words = lines.length ? lines.map((text, i) => ({ text, style: styles[(first + i) % styles.length]! })) : [{ text: 'this is my year', style: 'serif' as Lettering }];
+  const words = lines.length ? lines.map((line, i) => ({ ...line, style: styles[(first + i) % styles.length]! })) : [{ text: 'this is my year', style: 'serif' as Lettering }];
   return {
     name: main?.title ?? tidy(finds[0] ?? wishes.find((w) => w.subjects.length)?.subjects[0] ?? 'My 2027', LIMITS.name),
     layout: main?.layout ?? 'grid',
     paper: main?.paper ?? '#f4efe9',
     photos: mix(picked, random),
-    cards: [...new Set([...cards, 'year'])].slice(0, Math.max(1, Math.min(3, 6 - words.length))),
+    // Several wishes already fill the board with words. Cards are for boards with few.
+    cards: [...new Set([...cards, 'year'])].slice(0, Math.max(0, 3 - words.length)),
     words,
     finds,
   };

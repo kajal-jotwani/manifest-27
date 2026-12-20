@@ -44,6 +44,11 @@ export interface TextPiece extends PieceBase {
   kind: 'text';
   text: string;
   style: Lettering;
+  /**
+   * The photo these words are written on, such as `visit Mount Fuji` on the photo of Mount Fuji. They sit
+   * along its bottom edge and go wherever it goes, until someone moves the words on their own.
+   */
+  on?: string;
 }
 
 export interface TapePiece extends PieceBase {
