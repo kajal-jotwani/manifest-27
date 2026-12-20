@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { SAMPLES } from '../ask/client';
 import { match } from '../ask/match';
 import { LIMITS } from '../ask/plan';
+import { FAQ } from '../data/faq';
 import { fromTemplate, LAYOUT_NAMES, templateById, TEMPLATES, type Template } from '../data/templates';
 import { photoById } from '../data/photos';
 import { FORMATS, SHEET_IDS, SHEETS } from '../engine/formats';
@@ -192,6 +193,10 @@ function Print({ template }: { template: Template }) {
           {scraps.map((p) => <span key={p.id} className={`scrap scrap-${p.kind}`} style={{ left: `${p.x}%`, top: `${p.y}%`, width: `${p.w / 10}%`, aspectRatio: p.w / p.h, rotate: `${p.r}deg` }}><Art piece={p} small /></span>)}
         </div>
       </div>
+      <section className="wrap faq" aria-labelledby="faq">
+        <h2 id="faq">Questions people ask</h2>
+        <div className="faq-list">{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
+      </section>
       <footer className="wrap foot">
         <strong>Manifest 2027</strong>
         <span>Photos are public domain (CC0), from Wikimedia Commons. <a href="https://github.com/kajal-jotwani/manifest-27/blob/main/CREDITS.md">See who took them</a></span>
@@ -203,7 +208,7 @@ function Print({ template }: { template: Template }) {
 
 export function Home() {
   const [pick, setPick] = useState('everything'), template = templateById(pick);
-  useEffect(() => { document.title = 'Manifest 2027: put your year on the wall'; }, []);
+  useEffect(() => { document.title = 'Manifest 2027: make a free vision board for 2027'; }, []);
   useEffect(() => {
     const id = window.location.hash.slice(1);
     if (id) document.getElementById(id)?.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });

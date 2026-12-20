@@ -3,10 +3,13 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "cleanUrls": true,
+  "trailingSlash": false,
   "functions": { "api/compose.js": { "maxDuration": 30, "supportsCancellation": true } },
-  "rewrites": [{ "source": "/((?!api/|assets/|photos/).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/board/:id+", "destination": "/board" }],
   "headers": [
     { "source": "/photos/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=2592000" }] },
+    { "source": "/og.jpg", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }] },
     {
       "source": "/(.*)",
       "headers": [
