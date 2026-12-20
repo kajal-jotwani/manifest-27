@@ -102,6 +102,16 @@
 .print-target { position: absolute; left: 6%; top: 8%; width: 39%; border: 2px dashed rgba(255, 255, 255, .75); span { position: absolute; right: 8px; top: 3px; font-size: 14px; font-weight: 700; } }
 .print-poster { position: absolute; left: 9%; top: 15%; width: 35%; padding: 1.1%; background: #fff; rotate: -3deg; box-shadow: 0 4px 12px rgba(0, 0, 0, .4); }
 .scrap { position: absolute; translate: -50% -50%; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .4)); }
+.faq { margin-top: 108px; h2 { font-size: clamp(28px, 3vw, 40px); } }
+.faq-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 48px; margin-top: 26px;
+  details { border-top: 1px solid rgba(255, 255, 255, .3); }
+  summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 60px; padding: 14px 0; font-size: 19px; font-weight: 700; cursor: pointer; list-style: none;
+    &::-webkit-details-marker { display: none; }
+    &::after { content: '+'; flex: none; font-size: 26px; font-weight: 400; line-height: 1; transition: rotate .2s; }
+  }
+  details[open] summary::after { rotate: 45deg; }
+  p { padding-bottom: 20px; max-width: 34em; font-size: 17px; text-wrap: pretty; }
+}
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 32px; margin-top: 84px; padding-block: 26px 34px; font-size: 16px; strong { font-family: var(--block); font-weight: 400; font-size: 21px; } a { display: inline-block; padding: 10px 0; font-weight: 700; } }
 
 @media (max-width: 860px) {

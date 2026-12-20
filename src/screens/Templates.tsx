@@ -49,7 +49,7 @@ function Shelf({ kept }: { kept: Kept[] }) {
 
 export function Templates() {
   const [text, setText] = useState(''), [goal, setGoal] = useState<Goal | 'all'>('all'), [layout, setLayout] = useState<LayoutId | 'any'>('any'), found = searchTemplates(text, goal, layout), mine = useShelf().filter((k) => k.touched);
-  useEffect(() => { document.title = 'Templates · Manifest 2027'; }, []);
+  useEffect(() => { document.title = 'Vision board templates for 2027 · Manifest 2027'; }, []);
   return (
     <div className="tp">
       <header className="tp-top">
