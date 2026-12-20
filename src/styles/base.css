@@ -20,10 +20,18 @@ img, canvas { -webkit-touch-callout: none; }
 .narrow-only { display: none; }
 
 .wordmark { display: inline-flex; align-items: center; gap: 9px; min-height: 48px; color: inherit; text-decoration: none; font-family: var(--block); font-size: 24px; line-height: 1; }
-.wordmark-year { display: flex; gap: 1px; }
-.wordmark-year i { position: relative; display: block; width: 25px; aspect-ratio: 1 / 1.2; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
-.wordmark:hover i:nth-child(odd) { transform: translateY(-3px) rotate(-5deg); }
-.wordmark:hover i:nth-child(even) { transform: translateY(2px) rotate(6deg); }
+.wordmark-wrap { position: relative; display: inline-flex; align-items: center; }
+.wordmark-year { display: flex; gap: 1px; user-select: none; -webkit-user-select: none; }
+/* Each digit can be dragged about (see Wordmark.tsx): it moves with `translate`, tilts with `rotate`, and wiggles on hover with `transform`. */
+.wordmark-year i { position: relative; display: block; width: 25px; aspect-ratio: 1 / 1.2; cursor: grab; touch-action: none; -webkit-touch-callout: none; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), translate .32s cubic-bezier(.3, 1.5, .5, 1), rotate .32s cubic-bezier(.3, 1.5, .5, 1), scale .15s, filter .15s; }
+.wordmark-year i.is-held { cursor: grabbing; scale: 1.18; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, .35)); transition: transform .25s, scale .15s, filter .15s; }
+.wordmark:hover i:nth-child(odd):not(.is-held) { transform: translateY(-3px) rotate(-5deg); }
+.wordmark:hover i:nth-child(even):not(.is-held) { transform: translateY(2px) rotate(6deg); }
+.wordmark-reset { position: relative; z-index: 4; flex: none; margin-left: 6px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: var(--yellow); color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1; animation: pop-in .3s cubic-bezier(.3, 1.6, .5, 1);
+  &::after { content: ''; position: absolute; inset: -9px; }
+}
+@keyframes pop-in { from { scale: 0; } }
+@media (prefers-reduced-motion: reduce) { .wordmark-year i, .wordmark-year i.is-held { transition: none; } .wordmark-reset { animation: none; } }
 
 .text-button { min-height: 44px; padding: 0; border: 0; background: none; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 4px; }
 .solid { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 clamp(16px, 1.7vw, 24px); border: 0; border-radius: 999px; background: var(--ink); color: #fff; font-size: 16px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background .15s; }
