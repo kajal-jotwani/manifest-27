@@ -1,27 +1,27 @@
-// POST /api/compose  { "sentence": "Travel alone, get stronger" }  ->  { "plan": { ... } }
-// The sentence may also be a list of wishes, one per line.
+// POST /api/compose  { "sentence": "Travel alone, get stronger" }  ->  { "plan": { ... }, "left": 2 }
+// The sentence may also be a list of wishes, one per line. `left` is how many more this device may ask today.
+// Past the day's allowance it answers 429 { "error": "limit", "resetsAt": "..." }; see _lib/limits.js.
 //
 // Plain JavaScript on purpose: the function runs as it is written here, with no build step.
 // Without ANTHROPIC_API_KEY it answers 503, and the browser uses its built-in matcher instead.
 import Anthropic from '@anthropic-ai/sdk';
 import { PHOTOS } from './_lib/catalogue.js';
+import { device, network, take } from './_lib/limits.js';
 import { schema, system } from './_lib/prompt.js';
 
 const MODEL = 'claude-opus-5-5';
 const LONGEST = 1200;
-const PER_MINUTE = 6;
 
-/** Best effort only: each server instance counts for itself. A spend limit in the Claude Console is the real guard. */
-const recent = new Map();
-function tooMany(who, now = Date.now()) {
-  const hits = (recent.get(who) ?? []).filter((t) => now - t < 60_000);
-  hits.push(now);
-  recent.set(who, hits);
-  if (recent.size > 5000) recent.delete(recent.keys().next().value);
-  return hits.length > PER_MINUTE;
-}
+const answer = (status, body, cookie = null) => new Response(JSON.stringify(body), {
+  status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...(cookie ? { 'set-cookie': cookie } : {}) },
+});
 
-const answer = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+/**
+ * Failures on Claude's side, or on the way there, before anything was written: the question did not get a fair answer,
+ * so it is not counted. A timeout is the exception: Claude was writing all that time, so it stays counted.
+ */
+const notTheirFault = (error) => error instanceof Anthropic.APIError && !(Anthropic.APIConnectionTimeoutError && error instanceof Anthropic.APIConnectionTimeoutError)
+  && (error.status === undefined || error.status === 429 || error.status >= 500);
 
 /** Browsers always say where a cross-site POST came from, so other sites cannot spend this key. */
 function fromElsewhere(request) {
@@ -52,11 +52,15 @@ function onlyThePlan(raw) {
 export async function POST(request) {
   if (!process.env.ANTHROPIC_API_KEY) return answer(503, { error: 'not_configured' });
   if (fromElsewhere(request)) return answer(403, { error: 'forbidden' });
-  if (tooMany(request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown')) return answer(429, { error: 'slow_down' });
 
   const body = await request.json().catch(() => null);
   const sentence = typeof body?.sentence === 'string' ? body.sentence.replace(/[<>]/g, ' ').trim().slice(0, LONGEST) : '';
   if (!sentence) return answer(400, { error: 'no_sentence' });
+
+  // Counted before anything is spent; turned away here, a question costs nothing.
+  const me = device(request), allowed = await take({ device: me.id, network: network(request) });
+  if (!allowed.ok && !allowed.layer) return answer(429, { error: 'busy' }, me.cookie);
+  if (!allowed.ok) return answer(429, { error: 'limit', layer: allowed.layer, resetsAt: allowed.resetsAt }, me.cookie);
 
   try {
     const client = new Anthropic({ timeout: 26_000, maxRetries: 0 });
@@ -70,15 +74,16 @@ export async function POST(request) {
       messages: [{ role: 'user', content: `The year they want, in their own words:\n<sentence>\n${sentence}\n</sentence>` }],
       output_config: { effort: 'low', format: { type: 'json_schema', schema: schema() } },
     }, { signal: request.signal });
-    if (message.stop_reason !== 'end_turn') return answer(502, { error: 'no_plan' });
+    // A refusal or a cut-off answer still cost tokens, so it stays counted: asking for one cannot buy more questions.
+    if (message.stop_reason !== 'end_turn') return answer(502, { error: 'no_plan', left: allowed.left }, me.cookie);
     const said = message.content.findLast((block) => block.type === 'text');
-    return answer(200, { plan: onlyThePlan(JSON.parse(said?.text ?? '')) });
+    return answer(200, { plan: onlyThePlan(JSON.parse(said?.text ?? '')), left: allowed.left }, me.cookie);
   } catch (error) {
     // The person pressed Stop or left the page.
-    if (request.signal?.aborted) return answer(499, { error: 'stopped' });
-    if (error instanceof Anthropic.RateLimitError) return answer(429, { error: 'slow_down' });
+    if (request.signal?.aborted) return answer(499, { error: 'stopped' }, me.cookie);
+    if (notTheirFault(error)) await allowed.giveBack();
     // Only the kind of failure is logged, never what the person wrote.
     console.error('compose failed:', error instanceof Anthropic.APIError ? `${error.name} ${error.status ?? ''}` : error?.name);
-    return answer(502, { error: 'no_plan' });
+    return answer(502, { error: 'no_plan' }, me.cookie);
   }
 }

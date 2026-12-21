@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { ask, type Answer } from '../ask/client';
+import { allowanceNote, ask, type Answer } from '../ask/client';
 import { findPictures, type Found } from '../ask/commons';
 import { libraryShows, match } from '../ask/match';
 import { boardFrom, type Extra, type Plan } from '../ask/plan';
@@ -30,12 +30,14 @@ interface EditorState {
   progress: string | null;
   /** Who made the last board, or `picture` when the last question only added pictures. */
   lastAnswer: Answer['by'] | 'picture' | null;
+  /** What the server said about today's allowance with the last answer. */
+  allowance: Pick<Answer, 'left' | 'until' | 'why'> | null;
   sentence: string;
   notice: Notice | null;
 }
 
 const HISTORY = 100;
-const clean = { draft: null, selected: null, past: [], future: [], asking: false, progress: null, lastAnswer: null } satisfies Partial<EditorState>;
+const clean = { draft: null, selected: null, past: [], future: [], asking: false, progress: null, lastAnswer: null, allowance: null } satisfies Partial<EditorState>;
 
 export const useEditor = create<EditorState>(() => ({ board: null, ...clean, saving: 'saved', sentence: '', notice: null }));
 const { getState: now, setState: set } = useEditor;
@@ -314,7 +316,11 @@ export async function askFor(sentence: string, matched = false): Promise<void> {
   set({ asking: true, selected: null, draft: null, sentence, lastAnswer: null, progress: things ? `Looking for ${listed(things)}…` : null });
   try {
     if (things) return await addPictures(board.id, things, mine.signal);
-    const { plan, by } = await ask(sentence, mine.signal);
+    const { plan, by, left, until, why } = await ask(sentence, mine.signal);
+    if (mine.signal.aborted) return;
+    set({ allowance: left === undefined && !until ? null : { ...(left === undefined ? {} : { left }), ...(until ? { until } : {}), ...(why ? { why } : {}) } });
+    // Asked from the home page, the Ask tab may not be open: the toast is where they will see why Claude did not answer.
+    if (until) say(allowanceNote({ by, until, ...(why ? { why } : {}) }));
     if (mine.signal.aborted || now().board?.id !== board.id) return;
     let extra: Fetched[] = [], missed = '';
     if (plan.finds.length) {

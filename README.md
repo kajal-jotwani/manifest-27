@@ -23,8 +23,17 @@ Ask AI works without any setup: a matcher in the browser reads the sentence and 
 
 1. Create a key in the [Claude Console](https://platform.claude.com/), and set a monthly spend limit there.
 2. Add it to the Vercel project as `ANTHROPIC_API_KEY`, then redeploy. For local work, copy `.env.example` to `.env.local` and put it there. Git ignores that file.
+3. Connect a Redis database so the daily limits below hold across all of Vercel's servers: in the Vercel project, **Storage → Create Database → Upstash for Redis** (the free plan is plenty), connected to Production. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` by itself. Redeploy.
 
-The key is only read on the server, in `api/compose.js`. Requests are capped in length, refused from other sites, and slowed down per visitor. That last limit is counted by each server instance on its own, so the spend limit is the real safety net.
+The key is only read on the server, in `api/compose.js`. Requests are capped in length and refused from other sites. Each question is then counted three ways (see `api/_lib/limits.js`):
+
+| Limit | Default | Variable | What it stops |
+| --- | --- | --- | --- |
+| Each device | 3 a day | `AI_PER_DEVICE` | One person using it all up. A cookie names the device. |
+| Each network | 10 a day | `AI_PER_NETWORK` | Starting over by clearing cookies or opening a private window. |
+| Everyone | 200 a day | `AI_PER_DAY` | A big bill: it is the most one day can cost, however many addresses someone has. |
+
+Days are UTC days. Past a limit, the browser's matcher makes the board and the person is told when Claude is back. A question turned away costs nothing, and one that failed on Claude's side before it wrote anything is not counted. Without Redis each server instance counts on its own, which is looser. With Redis connected but failing, Claude pauses and the matcher answers, so breaking Redis never lifts the limits. The spend limit in the Claude Console stays the last safety net either way.
 
 ## How it is put together
 
