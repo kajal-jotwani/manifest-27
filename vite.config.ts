@@ -42,8 +42,9 @@ const api = (): Plugin => ({
   name: 'local-api',
   configureServer(server) {
     // Only the server code below sees this. Nothing without a VITE_ prefix reaches the browser.
-    const key = loadEnv(server.config.mode, server.config.root, 'ANTHROPIC_').ANTHROPIC_API_KEY;
-    if (key) process.env.ANTHROPIC_API_KEY = key;
+    // Vitest runs this hook too, and tests must never count against (or write to) a real Redis.
+    const env = process.env.VITEST ? {} : loadEnv(server.config.mode, server.config.root, ['ANTHROPIC_', 'AI_PER_', 'KV_REST_', 'UPSTASH_REDIS_']);
+    for (const [name, value] of Object.entries(env)) if (value && /^(ANTHROPIC_API_KEY|AI_PER_|KV_REST_API_(URL|TOKEN)$|UPSTASH_REDIS_REST_)/.test(name)) process.env[name] = value;
     server.middlewares.use('/api/compose', (req, res) => {
       const chunks: Buffer[] = [];
       req.on('data', (c: Buffer) => chunks.push(c));
