@@ -33,7 +33,7 @@ The key is only read on the server, in `api/compose.js`. Requests are capped in 
 | Each network | 10 a day | `AI_PER_NETWORK` | Starting over by clearing cookies or opening a private window. |
 | Everyone | 200 a day | `AI_PER_DAY` | A big bill: it is the most one day can cost, however many addresses someone has. |
 
-Days are UTC days. Past a limit, the browser's matcher makes the board and the person is told when Claude is back. A question turned away costs nothing, and one that failed on Claude's side before it wrote anything is not counted. Without Redis each server instance counts on its own, which is looser. With Redis connected but failing, Claude pauses and the matcher answers, so breaking Redis never lifts the limits. The spend limit in the Claude Console stays the last safety net either way.
+Days are UTC days. Past a limit, the browser's matcher makes the board and the person is told when Claude is back. To let them ask you for more, make a form (a Google Form works: ask what they want to make, and for an email if you want to reply) and add its link as `AI_REQUEST_FORM_URL`; the message then carries an **Ask for more** button. Only `https://` links are used. A question turned away costs nothing, and one that failed on Claude's side before it wrote anything is not counted. Without Redis each server instance counts on its own, which is looser. With Redis connected but failing, Claude pauses and the matcher answers, so breaking Redis never lifts the limits. The spend limit in the Claude Console stays the last safety net either way.
 
 ## How it is put together
 

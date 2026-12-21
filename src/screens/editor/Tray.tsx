@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { allowanceNote, SAMPLES } from '../../ask/client';
+import { allowanceNote, moreNote, SAMPLES } from '../../ask/client';
 import { findPictures, type Found } from '../../ask/commons';
 import { LIMITS } from '../../ask/plan';
 import { PAPERS, PATTERNS } from '../../data/papers';
@@ -232,7 +232,7 @@ function Ask() {
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />
         <button type="submit" className="solid wide" disabled={asking}>{asking ? 'Working on it…' : 'Make my board'}</button>
       </form>
-      <p className="hint" role="status">{asking && progress ? progress : by === 'claude' ? `Claude planned this board from your words. ${allowanceNote({ by, ...allowance })} Undo brings back the one before.`.replace('  ', ' ') : by === 'matcher' ? (allowance ? allowanceNote({ by, ...allowance }) : 'This one was put together in your browser, by matching your words to the library.') : by === 'picture' ? 'Added to your board. Undo takes it off again.' : 'A new board replaces what’s on yours, and Undo brings it back. Asking for a picture only adds it.'}</p>
+      <p className="hint" role="status">{asking && progress ? progress : by === 'claude' ? `Claude planned this board from your words. ${allowanceNote({ by, ...allowance })} Undo brings back the one before.`.replace('  ', ' ') : by === 'matcher' ? (allowance ? <>{allowanceNote({ by, ...allowance })}{allowance.until && allowance.more ? <> {moreNote} <a href={allowance.more} target="_blank" rel="noopener">Ask for more boards</a></> : null}</> : 'This one was put together in your browser, by matching your words to the library.') : by === 'picture' ? 'Added to your board. Undo takes it off again.' : 'A new board replaces what’s on yours, and Undo brings it back. Asking for a picture only adds it.'}</p>
       <h3>Or borrow one of these</h3>
       <div className="samples">{SAMPLES.map((s) => <button key={s} type="button" className="text-button" disabled={asking} onClick={() => { setSentence(s); void askFor(s); }}>{s}</button>)}</div>
       <p className="hint">Your words go to Claude to plan the board, and what the library lacks is looked up on Wikimedia Commons. Your own pictures and boards are never sent.</p>

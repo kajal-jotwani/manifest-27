@@ -1,3 +1,4 @@
+import { aiReady } from '../../ask/client';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { heightOf, sizeKey } from '../../engine/formats';
 import { dropPhoto, patch } from '../../engine/ops';
@@ -33,7 +34,7 @@ interface Held {
 const MAGNET = 9;
 
 export function Stage() {
-  const saved = useEditor((s) => s.board)!, draft = useEditor((s) => s.draft), selected = useEditor((s) => s.selected), asking = useEditor((s) => s.asking);
+  const saved = useEditor((s) => s.board)!, draft = useEditor((s) => s.draft), selected = useEditor((s) => s.selected), asking = useEditor((s) => s.asking), progress = useEditor((s) => s.progress);
   const board = draft ?? saved, H = heightOf(board), [held, setHeld] = useState<Held | null>(null), [over, setOver] = useState(false);
   const carrying = useCarry((s) => s.over), ref = useRef<HTMLDivElement>(null), stop = useRef<(() => void) | null>(null);
   useEffect(() => { setStage(ref.current); return () => { setStage(null); stop.current?.(); }; }, []);
@@ -174,7 +175,7 @@ export function Stage() {
         )}
         {asking && (
           <div className="stage-busy" role="status">
-            <strong>Cutting and sticking…</strong>
+            <strong>{progress ?? (aiReady() ? 'Claude is planning your board…' : 'Cutting and sticking…')}</strong>
             <button type="button" className="quiet" onClick={stopAsking}>Stop</button>
           </div>
         )}
