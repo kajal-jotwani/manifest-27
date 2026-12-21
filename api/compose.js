@@ -1,12 +1,12 @@
 // POST /api/compose  { "sentence": "Travel alone, get stronger" }  ->  { "plan": { ... }, "left": 2 }
 // The sentence may also be a list of wishes, one per line. `left` is how many more this device may ask today.
-// Past the day's allowance it answers 429 { "error": "limit", "resetsAt": "..." }; see _lib/limits.js.
+// Past the day's allowance it answers 429 { "error": "limit", "resetsAt": "...", "more": "<request form>" }; see _lib/limits.js.
 //
 // Plain JavaScript on purpose: the function runs as it is written here, with no build step.
 // Without ANTHROPIC_API_KEY it answers 503, and the browser uses its built-in matcher instead.
 import Anthropic from '@anthropic-ai/sdk';
 import { PHOTOS } from './_lib/catalogue.js';
-import { device, network, take } from './_lib/limits.js';
+import { device, network, requestForm, take } from './_lib/limits.js';
 import { schema, system } from './_lib/prompt.js';
 
 const MODEL = 'claude-opus-5-5';
@@ -60,7 +60,10 @@ export async function POST(request) {
   // Counted before anything is spent; turned away here, a question costs nothing.
   const me = device(request), allowed = await take({ device: me.id, network: network(request) });
   if (!allowed.ok && !allowed.layer) return answer(429, { error: 'busy' }, me.cookie);
-  if (!allowed.ok) return answer(429, { error: 'limit', layer: allowed.layer, resetsAt: allowed.resetsAt }, me.cookie);
+  if (!allowed.ok) {
+    const more = requestForm();
+    return answer(429, { error: 'limit', layer: allowed.layer, resetsAt: allowed.resetsAt, ...(more ? { more } : {}) }, me.cookie);
+  }
 
   try {
     const client = new Anthropic({ timeout: 26_000, maxRetries: 0 });

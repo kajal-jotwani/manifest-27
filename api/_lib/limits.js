@@ -21,6 +21,19 @@ const number = (name, fallback) => {
 };
 export const limits = () => ({ device: number('AI_PER_DEVICE', 3), network: number('AI_PER_NETWORK', 10), everyone: number('AI_PER_DAY', 200) });
 
+/**
+ * Where someone who has run out can ask the owner for more boards: AI_REQUEST_FORM_URL, a form the owner made (a
+ * Google Form, say). Only an https address is passed on, so a typo cannot turn into a link to somewhere odd.
+ */
+export function requestForm() {
+  try {
+    const url = new URL(process.env.AI_REQUEST_FORM_URL ?? '');
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /* ---------- who is asking ---------- */
 
 export const COOKIE = 'm27_device';

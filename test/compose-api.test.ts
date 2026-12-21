@@ -18,7 +18,7 @@ describe('POST /api/compose', () => {
   beforeEach(() => {
     vi.stubEnv('ANTHROPIC_API_KEY', 'test');
     // Whatever the developer's own settings say, these tests count in memory, with the default limits.
-    for (const name of ['KV_REST_API_URL', 'KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'AI_PER_DEVICE', 'AI_PER_NETWORK', 'AI_PER_DAY']) vi.stubEnv(name, '');
+    for (const name of ['KV_REST_API_URL', 'KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'AI_PER_DEVICE', 'AI_PER_NETWORK', 'AI_PER_DAY', 'AI_REQUEST_FORM_URL']) vi.stubEnv(name, '');
     create.mockReset(); vi.spyOn(console, 'error').mockImplementation(() => undefined); });
   afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
@@ -92,6 +92,17 @@ describe('POST /api/compose', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+  it('points someone who has run out to the owner’s request form, when there is one and it is https', async () => {
+    vi.stubEnv('AI_PER_DEVICE', '0');
+    expect(await (await ask({ sentence: 'travel' })).json()).not.toHaveProperty('more');
+    vi.stubEnv('AI_REQUEST_FORM_URL', 'https://forms.gle/abc123');
+    expect(await (await ask({ sentence: 'travel' })).json()).toMatchObject({ error: 'limit', more: 'https://forms.gle/abc123' });
+    for (const bad of ['http://forms.gle/abc', 'javascript:alert(1)', 'not a link']) {
+      vi.stubEnv('AI_REQUEST_FORM_URL', bad);
+      expect(await (await ask({ sentence: 'travel' })).json()).not.toHaveProperty('more');
+    }
+    expect(create).not.toHaveBeenCalled();
   });
   it('does not count a question Claude could not answer, but does count a refusal', async () => {
     vi.stubEnv('AI_PER_DEVICE', '1');

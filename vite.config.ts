@@ -42,9 +42,18 @@ const api = (): Plugin => ({
   name: 'local-api',
   configureServer(server) {
     // Only the server code below sees this. Nothing without a VITE_ prefix reaches the browser.
+    // A restart after editing .env.local runs this again in the same process. loadEnv prefers process.env to the
+    // files, so first put back what the shell had before the last run: then an edited or removed setting takes effect.
+    const kept = globalThis as { manifestEnv?: Record<string, string | undefined> };
+    for (const [name, before] of Object.entries(kept.manifestEnv ?? {})) if (before === undefined) delete process.env[name]; else process.env[name] = before;
+    kept.manifestEnv = {};
     // Vitest runs this hook too, and tests must never count against (or write to) a real Redis.
-    const env = process.env.VITEST ? {} : loadEnv(server.config.mode, server.config.root, ['ANTHROPIC_', 'AI_PER_', 'KV_REST_', 'UPSTASH_REDIS_']);
-    for (const [name, value] of Object.entries(env)) if (value && /^(ANTHROPIC_API_KEY|AI_PER_|KV_REST_API_(URL|TOKEN)$|UPSTASH_REDIS_REST_)/.test(name)) process.env[name] = value;
+    const env = process.env.VITEST ? {} : loadEnv(server.config.mode, server.config.root, ['ANTHROPIC_', 'AI_', 'KV_REST_', 'UPSTASH_REDIS_']);
+    for (const [name, value] of Object.entries(env)) {
+      if (!value || !/^(ANTHROPIC_API_KEY|AI_PER_|AI_REQUEST_FORM_URL$|KV_REST_API_(URL|TOKEN)$|UPSTASH_REDIS_REST_)/.test(name)) continue;
+      kept.manifestEnv[name] = process.env[name];
+      process.env[name] = value;
+    }
     server.middlewares.use('/api/compose', (req, res) => {
       const chunks: Buffer[] = [];
       req.on('data', (c: Buffer) => chunks.push(c));

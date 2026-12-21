@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { allowanceNote, ask, type Answer } from '../ask/client';
+import { allowanceNote, ask, moreNote, type Answer } from '../ask/client';
 import { findPictures, type Found } from '../ask/commons';
 import { libraryShows, match } from '../ask/match';
 import { boardFrom, type Extra, type Plan } from '../ask/plan';
@@ -31,7 +31,7 @@ interface EditorState {
   /** Who made the last board, or `picture` when the last question only added pictures. */
   lastAnswer: Answer['by'] | 'picture' | null;
   /** What the server said about today's allowance with the last answer. */
-  allowance: Pick<Answer, 'left' | 'until' | 'why'> | null;
+  allowance: Pick<Answer, 'left' | 'until' | 'why' | 'more' | 'failed'> | null;
   sentence: string;
   notice: Notice | null;
 }
@@ -316,11 +316,21 @@ export async function askFor(sentence: string, matched = false): Promise<void> {
   set({ asking: true, selected: null, draft: null, sentence, lastAnswer: null, progress: things ? `Looking for ${listed(things)}…` : null });
   try {
     if (things) return await addPictures(board.id, things, mine.signal);
-    const { plan, by, left, until, why } = await ask(sentence, mine.signal);
+    const { plan, by, left, until, why, more, failed } = await ask(sentence, mine.signal);
     if (mine.signal.aborted) return;
-    set({ allowance: left === undefined && !until ? null : { ...(left === undefined ? {} : { left }), ...(until ? { until } : {}), ...(why ? { why } : {}) } });
-    // Asked from the home page, the Ask tab may not be open: the toast is where they will see why Claude did not answer.
-    if (until) say(allowanceNote({ by, until, ...(why ? { why } : {}) }));
+    const allowance = left === undefined && !until && !failed ? null
+      : { ...(left === undefined ? {} : { left }), ...(until ? { until } : {}), ...(why ? { why } : {}), ...(more ? { more } : {}), ...(failed ? { failed } : {}) };
+    set({ allowance });
+    const askMore = until && more ? { name: 'Ask for more', run: () => { window.open(more, '_blank', 'noopener'); } } : undefined;
+    // The toast says who made the board and what is left, wherever they asked from: from the home page, the Ask tab
+    // is not even open. Past a limit, it carries the way to ask for more.
+    const tell = (missed: string) => {
+      const note = allowanceNote({ by, ...allowance });
+      const text = [by === 'claude' ? `Claude planned this board from your words.` : '', note, until && more ? moreNote : '', missed].filter(Boolean).join(' ');
+      if (text) say(text, askMore);
+    };
+    // Out for the day: say so at once, whatever happens to this board while pictures are fetched.
+    if (until) tell('');
     if (mine.signal.aborted || now().board?.id !== board.id) return;
     let extra: Fetched[] = [], missed = '';
     if (plan.finds.length) {
@@ -331,12 +341,12 @@ export async function askFor(sentence: string, matched = false): Promise<void> {
     }
     const open = now().board;
     if (mine.signal.aborted || open?.id !== board.id) return;
-    const use = () => { if (now().board?.id === board.id) { swapBoard((size) => planned(plan, size, extra)); set({ lastAnswer: by }); if (missed) say(missed); } };
+    const use = () => { if (now().board?.id === board.id) { swapBoard((size) => planned(plan, size, extra)); set({ lastAnswer: by }); tell(missed); } };
     // The home page already shows the matcher's board. Only pictures found since are worth swapping it for.
-    if (by === 'matcher' && matched && !extra.length) { set({ lastAnswer: by }); if (missed) say(missed); }
+    if (by === 'matcher' && matched && !extra.length) { set({ lastAnswer: by }); tell(missed); }
     else if (open === askedOn && !now().draft) use();
     // Someone carried on while it was thinking. Their work is not replaced without asking.
-    else say('Your new board is ready.', { name: 'Use it', run: () => { hush(); use(); } });
+    else say(`${until ? `${allowanceNote({ by, ...allowance })} ` : ''}Your new board is ready.`, { name: 'Use it', run: () => { hush(); use(); } });
   } catch {
     // Stopped on purpose: whatever was on the board stays.
   } finally {
